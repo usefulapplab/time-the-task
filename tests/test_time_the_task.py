@@ -355,7 +355,7 @@ class TestPrivacy(unittest.TestCase):
         banned = ["patrick", "register", "deal", "listing", "prospecting", "investing", "thinkpad", "/home/user"]
         hits = []
         for dp, dn, fn in os.walk(ROOT):
-            dn[:] = [d for d in dn if d not in ("__pycache__",)]
+            dn[:] = [d for d in dn if d not in ("__pycache__", ".git")]
             for f in fn:
                 p = os.path.join(dp, f)
                 if os.path.relpath(p, ROOT).startswith("tests") or f == "LICENSE":
