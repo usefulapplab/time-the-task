@@ -168,6 +168,24 @@ _CSS = """
 /* ---------- status text ---------- */
 .ttt-root .status-ok {{ color: {accent}; }}
 .ttt-root .ttt-hint {{ color: {muted}; font-size: 11px; }}
+/* ---------- snap client-side title bar (window controls) ---------- */
+headerbar.ttt-titlebar {{
+  background-image: none; background-color: {card}; color: {text};
+  border: none; border-bottom: 1px solid {border}; box-shadow: none;
+  min-height: 36px; padding: 2px 8px;
+}}
+headerbar.ttt-titlebar .title {{ color: {text}; font-weight: 600; }}
+.ttt-titlebar button.winbtn {{
+  background-image: none; background-color: {pill}; color: {text};
+  border: 1px solid {border}; border-radius: 999px;
+  min-width: 28px; min-height: 28px; padding: 0 2px; margin: 0;
+  font-size: 14px; font-weight: 700; box-shadow: none; text-shadow: none;
+}}
+.ttt-titlebar button.winbtn label {{ color: {text}; }}
+.ttt-titlebar button.winbtn:hover {{ background-color: {hover}; border-color: {muted}; }}
+.ttt-titlebar button.winbtn-close:hover {{ background-color: {danger}; border-color: {danger}; }}
+.ttt-titlebar button.winbtn-close:hover label {{ color: #ffffff; }}
+
 tooltip {{ background-color: {card2}; }}
 tooltip label {{ color: {text}; }}
 """

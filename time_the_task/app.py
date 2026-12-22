@@ -146,6 +146,7 @@ class MainWindow(Gtk.Window):
         root = _cls(Gtk.Box(orientation=Gtk.Orientation.VERTICAL), "ttt-root")
         self.add(root)
         root.pack_start(self._build_header(), False, False, 0)
+        self._install_titlebar(root)
 
         # pill tab switcher + stack (self.nb kept as an alias for the stack)
         tabs_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, margin_top=12, margin_bottom=4)
@@ -174,6 +175,54 @@ class MainWindow(Gtk.Window):
         self.refresh_summary()
         self.refresh_header()
         GLib.timeout_add_seconds(1, self._on_live_tick)
+
+    # ------------------------------------------------ window controls
+    def _install_titlebar(self, root):
+        """Inside a snap, draw our own title bar with minimize / maximize / close.
+
+        Snaps built with the GNOME extension can end up without the desktop's
+        window buttons (theme/icon lookup differs inside confinement), so the
+        snap gets a client-side header bar whose buttons are drawn with text
+        glyphs and never depend on icon themes. Outside a snap nothing changes:
+        the desktop keeps drawing its normal title bar.
+        """
+        self.titlebar = None
+        force = os.environ.get("TIME_THE_TASK_CLIENT_TITLEBAR")
+        if not (os.environ.get("SNAP") or force == "1") or force == "0":
+            return
+        hb = Gtk.HeaderBar()
+        hb.set_show_close_button(False)
+        hb.set_title(APP_NAME)
+        _cls(hb, "ttt-titlebar")
+        try:
+            hb.set_decoration_layout(":")
+        except Exception:
+            pass
+        controls = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        _cls(controls, "ttt-winbtns")
+        self.win_buttons = {}
+        for key, glyph, tip, cb in (
+            ("minimize", "\u2013", "Minimize", lambda _b: self.iconify()),
+            ("maximize", "\u25a1", "Maximize", self._toggle_maximize),
+            ("close", "\u2715", "Close", lambda _b: self.close()),
+        ):
+            b = Gtk.Button(label=glyph)
+            b.set_tooltip_text(tip)
+            b.set_can_focus(False)
+            _cls(b, "winbtn", "winbtn-" + key)
+            b.connect("clicked", cb)
+            controls.pack_start(b, False, False, 0)
+            self.win_buttons[key] = b
+        hb.pack_end(controls)
+        self.set_titlebar(hb)
+        self.titlebar = hb
+        hb.show_all()
+
+    def _toggle_maximize(self, _b=None):
+        if self.is_maximized():
+            self.unmaximize()
+        else:
+            self.maximize()
 
     # ------------------------------------------------ theme
     def _apply_css(self):
