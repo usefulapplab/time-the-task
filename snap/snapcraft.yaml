@@ -73,6 +73,7 @@ parts:
     stage-packages:
       # The python3 metapackage does not ship the interpreter; these do.
       - python3.12-minimal
+      - python3-minimal
       - libpython3.12-minimal
       - libpython3.12-stdlib
       - python3
