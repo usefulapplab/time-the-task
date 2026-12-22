@@ -51,13 +51,25 @@ parts:
       data/time-the-task.desktop: usr/share/applications/time-the-task.desktop
       data/io.github.usefulapplab.timethetask.metainfo.xml: usr/share/metainfo/io.github.usefulapplab.timethetask.metainfo.xml
       icons/time-the-task.svg: usr/share/icons/hicolor/scalable/apps/time-the-task.svg
+    # NOTE: do not whitelist with `stage:` here; an explicit list would drop the
+    # stage-packages (python3, GTK, AyatanaAppIndicator3) and the snap would not run.
+    # Only exclude repository files that the snap does not need.
     stage:
-      - bin/time-the-task
-      - time_the_task/*.py
-      - usr/share/time-the-task/icons/*
-      - usr/share/applications/*
-      - usr/share/metainfo/*
-      - usr/share/icons/hicolor/scalable/apps/*
+      - -docs
+      - -docs/**
+      - -tests
+      - -tests/**
+      - -packages
+      - -packages/**
+      - -packaging
+      - -packaging/**
+      - -store-assets
+      - -store-assets/**
+      - -.github
+      - -.github/**
+      - -README.md
+      - -LICENSE
+      - -.gitignore
     stage-packages:
       - python3
       - python3-gi
