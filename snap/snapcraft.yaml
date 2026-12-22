@@ -1,0 +1,67 @@
+name: time-the-task
+title: Time the Task
+base: core24
+version: '1.0.2'
+summary: Top-bar timer for tasks, clients and projects
+description: |
+  Time the Task sits in the Ubuntu top bar. Click the icon, pick a task and it
+  starts timing; click another task to switch, and the previous one is stopped
+  and logged automatically. Timing uses the clock, so closing the lid or sleep
+  never loses time.
+
+  Features:
+  - Add, rename, remove and reorder your tasks in the Manage Tasks tab
+  - See time per task as a bar chart and table for today, this week, this month or all time
+  - Export a spreadsheet (.xlsx) to your Downloads folder
+  - Choose a data folder, for example inside Dropbox, OneDrive or Nextcloud, for automatic backup
+  - Dark and light themes
+  - Works offline: your data stays on your computer as plain text and CSV files
+
+license: MIT
+website: https://usefulapplab.github.io/time-the-task/
+source-code: https://github.com/usefulapplab/time-the-task
+issues: https://github.com/usefulapplab/time-the-task/issues
+contact: mailto:usefulapplab@gmail.com
+icon: icons/time-the-task.svg
+
+grade: stable
+confinement: strict
+
+apps:
+  time-the-task:
+    command: bin/time-the-task
+    extensions: [gnome]
+    desktop: usr/share/applications/time-the-task.desktop
+    common-id: io.github.usefulapplab.timethetask
+    plugs:
+      - desktop
+      - desktop-legacy
+      - wayland
+      - x11
+      - unity7
+      - home
+
+parts:
+  time-the-task:
+    plugin: dump
+    source: .
+    organize:
+      bin/time-the-task: bin/time-the-task
+      icons: usr/share/time-the-task/icons
+      data/time-the-task.desktop: usr/share/applications/time-the-task.desktop
+      data/io.github.usefulapplab.timethetask.metainfo.xml: usr/share/metainfo/io.github.usefulapplab.timethetask.metainfo.xml
+      icons/time-the-task.svg: usr/share/icons/hicolor/scalable/apps/time-the-task.svg
+    stage:
+      - bin/time-the-task
+      - time_the_task/*.py
+      - usr/share/time-the-task/icons/*
+      - usr/share/applications/*
+      - usr/share/metainfo/*
+      - usr/share/icons/hicolor/scalable/apps/*
+    stage-packages:
+      - python3
+      - python3-gi
+      - python3-gi-cairo
+      - gir1.2-gtk-3.0
+      - gir1.2-ayatanaappindicator3-0.1
+      - xdg-utils

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Time the Task
+GenericName=Task Time Tracker
+Comment=Track time spent on tasks, clients or projects from the top bar
+Exec=time-the-task
+Icon=time-the-task
+Terminal=false
+Categories=Utility;GTK;Clock;
+Keywords=timer;time;tracking;tasks;clients;projects;
+StartupNotify=false

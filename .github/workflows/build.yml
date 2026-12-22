@@ -1,0 +1,47 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-deb:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-gi gir1.2-gtk-3.0 gir1.2-ayatanaappindicator3-0.1 python3-gi-cairo xvfb
+
+      - name: Run unit tests
+        run: xvfb-run -a python3 -m unittest discover -s tests -v
+
+      - name: Build .deb
+        run: packaging/build-deb.sh
+
+      - name: Upload .deb
+        uses: actions/upload-artifact@v4
+        with:
+          name: time-the-task-deb
+          path: packages/*.deb
+
+  snap:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build .snap
+        uses: snapcore/action-build@v1
+        id: snapcraft
+
+      - name: Upload .snap
+        uses: actions/upload-artifact@v4
+        with:
+          name: time-the-task-snap
+          path: ${{ steps.snapcraft.outputs.snap }}

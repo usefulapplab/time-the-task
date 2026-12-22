@@ -1,0 +1,75 @@
+# Time the Task
+
+A dead-simple timer in the Ubuntu top bar for tracking time spent on your tasks, clients or projects.
+
+## Using it
+
+- Click the stopwatch icon in the top bar to drop down your tasks.
+- Click a task to start timing it. The icon gets a green dot and the top bar shows the task name and elapsed time.
+- Click another task to switch: the previous task is stopped and logged to `time_log.csv` automatically, with no pop-ups. Clicking the task that is already running does nothing.
+- **Stop Timer** is at the top of the menu (it is greyed out when nothing is running).
+- **Today** shows today's total, including the task that is running right now.
+- Timing uses the clock, so closing the lid, suspending or sleeping never loses time. If the app is killed or you log out, the running timer is kept and picked up again next launch. **Quit** stops and logs the running task.
+
+## Manage Tasks
+
+Open **Manage Tasks…** from the menu:
+
+- **Add**: type a name and press Enter or click **Add**. Blank names and duplicates are ignored.
+- **Rename**: double-click a task (or select it and click **Rename** / press F2) and edit it in place.
+- **Remove**: select a task and click **Remove** or press Delete.
+- **Reorder**: drag rows, or use **Move Up** / **Move Down**.
+
+Changes are saved to `tasks.txt` immediately and the top-bar menu updates. You can also edit `tasks.txt` by hand (one task per line); the menu reloads it automatically.
+
+## Time Summary and export
+
+**Time Summary…** shows time per task as horizontal bars and a table (Task, Total Time, Sessions, Share) for **Today**, **This Week** (Monday to Sunday), **This Month** or **All Time**. The task that is running right now is included.
+
+**Export Spreadsheet** saves an `.xlsx` file named `time-the-task-YYYY-MM-DD-HHMMSS.xlsx` to your Downloads folder, with two sheets:
+
+- `Summary`: Task, Total Hours, Total Minutes, Formatted Time, Sessions, Share % (for the selected range)
+- `Log`: Date, Task, Start, End, Duration Minutes, Formatted Duration
+
+## Where your data lives
+
+- Snap install: `~/snap/time-the-task/current/`
+- Other installs (.deb or source): `~/.local/share/time-the-task/` (or `$XDG_DATA_HOME/time-the-task/`)
+
+Files: `tasks.txt`, `time_log.csv`, `state.json`, and `time-the-task.lock` (keeps a single copy running). A fresh install starts with an empty task list.
+
+## Data Folder (cloud backup)
+
+At the bottom of **Manage Tasks** the **DATA FOLDER** card shows where your `tasks.txt`, `time_log.csv` and `state.json` are stored. Click **Change Folder…** to point it at a folder inside Dropbox, OneDrive, Nextcloud, Syncthing or similar, so your time log is backed up automatically. If the chosen folder is empty, your current files are copied into it; if it already has `tasks.txt` or `time_log.csv`, those files are kept as they are. **Reset** goes back to the default folder.
+
+`prefs.json` (your theme and data-folder choice) and the lock file always stay in the default local folder.
+
+## Start at Login
+
+Tick **Start at Login** in the menu to create `~/.config/autostart/time-the-task.desktop`; untick it to remove it.
+
+## Install
+
+From the .deb package:
+
+```bash
+sudo apt install ./time-the-task_1.0.2_all.deb
+```
+
+From source (needs `python3-gi gir1.2-gtk-3.0 gir1.2-ayatanaappindicator3-0.1 python3-gi-cairo`):
+
+```bash
+./bin/time-the-task
+```
+
+## Build
+
+```bash
+packaging/build-deb.sh          # writes packages/time-the-task_1.0.2_all.deb
+snapcraft                      # builds the .snap (needs snapcraft + LXD or a multipass/remote builder)
+python3 -m unittest discover -s tests -v
+```
+
+## License
+
+MIT. See `LICENSE`.

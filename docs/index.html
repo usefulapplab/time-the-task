@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Time the Task — Top-bar timer for tasks, clients and projects</title>
+  <meta name="description" content="Time the Task is a simple top-bar timer for Ubuntu. Track time on tasks, clients or projects, see summaries, and export a spreadsheet. Works offline.">
+  <link rel="icon" href="assets/icon-512.png">
+  <style>
+    :root { --bg:#0f172a; --card:#1e293b; --border:#334155; --text:#f8fafc; --muted:#94a3b8; --accent:#10b981; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font-family: system-ui, -apple-system, "Segoe UI", Ubuntu, Cantarell, sans-serif; line-height:1.6; }
+    a { color: var(--accent); }
+    header, main, footer { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+    .hero { display:flex; align-items:center; gap:24px; padding: 48px 0 24px; flex-wrap: wrap; }
+    .hero img { width: 112px; height: 112px; border-radius: 24px; }
+    h1 { margin: 0; font-size: 2.4rem; }
+    .tag { color: var(--muted); margin: 4px 0 0; font-size: 1.15rem; }
+    .by { color: var(--muted); font-size: .95rem; }
+    .btn { display:inline-block; background: var(--accent); color:#052e1f; font-weight:700; padding: 10px 18px; border-radius: 10px; text-decoration:none; margin: 6px 8px 6px 0; }
+    .btn.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+    section { margin: 32px 0; }
+    h2 { font-size: 1.5rem; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+    .features { display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; padding: 0; list-style: none; }
+    .features li { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .features strong { color: var(--accent); display:block; margin-bottom: 4px; }
+    .shots { display:grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    .shots figure { margin:0; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px; }
+    .shots img { width: 100%; height: auto; border-radius: 8px; display:block; }
+    .shots figcaption { color: var(--muted); font-size: .9rem; padding: 8px 4px 2px; }
+    pre { background: #0b1220; border: 1px solid var(--border); border-radius: 10px; padding: 14px; overflow-x: auto; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    footer { color: var(--muted); padding: 24px 20px 40px; border-top: 1px solid var(--border); margin-top: 40px; font-size: .9rem; }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <img src="assets/icon-512.png" alt="Time the Task icon" width="112" height="112">
+    <div>
+      <h1>Time the Task</h1>
+      <p class="tag">A dead-simple timer in the Ubuntu top bar for your tasks, clients or projects.</p>
+      <p class="by">By <strong>Useful App Lab</strong></p>
+      <p>
+        <a class="btn" href="https://github.com/usefulapplab/time-the-task/releases">Download</a>
+        <a class="btn secondary" href="https://github.com/usefulapplab/time-the-task">Source on GitHub</a>
+        <a class="btn secondary" href="privacy.html">Privacy Policy</a>
+      </p>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <h2>Features</h2>
+      <ul class="features">
+        <li><strong>One click to switch</strong>Pick a task from the top bar to start timing. Click another task and the previous one is stopped and logged automatically, with no pop-ups.</li>
+        <li><strong>Never loses time</strong>Timing uses the clock, so closing the lid or letting the computer sleep never loses time.</li>
+        <li><strong>Manage your tasks</strong>Add, rename, remove and reorder tasks right in the app.</li>
+        <li><strong>Time Summary</strong>See time per task as a colourful bar chart and table for today, this week, this month or all time.</li>
+        <li><strong>Spreadsheet export</strong>Export an .xlsx spreadsheet to your Downloads folder.</li>
+        <li><strong>Optional cloud backup</strong>Point the data folder at Dropbox, OneDrive, Nextcloud or Syncthing if you want automatic backup.</li>
+        <li><strong>Dark and light themes</strong>A modern dark slate look by default, with a light theme one click away.</li>
+        <li><strong>Private by design</strong>Works offline. No accounts, no analytics, no ads. <a href="privacy.html">Read the privacy policy</a>.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Screenshots</h2>
+      <div class="shots">
+        <figure><img src="assets/screenshot-summary.png" alt="Time Summary tab in dark theme" loading="lazy"><figcaption>Time Summary: time per task as a bar chart and table</figcaption></figure>
+        <figure><img src="assets/screenshot-summary-light.png" alt="Time Summary tab in light theme" loading="lazy"><figcaption>Time Summary in the light theme</figcaption></figure>
+        <figure><img src="assets/screenshot-manage.png" alt="Manage Tasks tab" loading="lazy"><figcaption>Manage Tasks: add, rename, remove and reorder</figcaption></figure>
+        <figure><img src="assets/screenshot-data-folder.png" alt="Data folder chooser in Manage Tasks" loading="lazy"><figcaption>Choose a data folder for automatic cloud backup</figcaption></figure>
+      </div>
+    </section>
+
+    <section>
+      <h2>Install on Ubuntu</h2>
+      <p>Download the latest <code>.deb</code> from the <a href="https://github.com/usefulapplab/time-the-task/releases">GitHub Releases</a> page, then run:</p>
+      <pre><code>sudo apt install ./time-the-task_1.0.2_all.deb</code></pre>
+      <p>Or install from the Ubuntu App Center once Time the Task is published there:</p>
+      <pre><code>sudo snap install time-the-task</code></pre>
+      <p>Then open <strong>Time the Task</strong> from the app grid. The stopwatch icon appears in the top bar.</p>
+    </section>
+
+    <section>
+      <h2>Help and feedback</h2>
+      <p>Report a problem or suggest an idea on the <a href="https://github.com/usefulapplab/time-the-task/issues">issue tracker</a>, or email <a href="mailto:usefulapplab@gmail.com">usefulapplab@gmail.com</a>.</p>
+    </section>
+  </main>
+
+  <footer>
+    &copy; 2026 Useful App Lab. Time the Task is free software released under the MIT License.
+    &middot; <a href="privacy.html">Privacy Policy</a>
+    &middot; <a href="https://github.com/usefulapplab/time-the-task">GitHub</a>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Build output
+packages/
+*.deb
+*.snap
+*.part
+
+# Editors / OS
+*~
+.vscode/
+.idea/
+.DS_Store

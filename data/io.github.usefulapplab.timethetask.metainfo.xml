@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.usefulapplab.timethetask</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Time the Task</name>
+  <summary>Top-bar timer for tasks, clients and projects</summary>
+  <developer id="io.github.usefulapplab">
+    <name>Useful App Lab</name>
+  </developer>
+  <description>
+    <p>
+      Time the Task sits in the top bar. Click the icon, pick a task, and it
+      starts timing. Click another task to switch: the previous one is stopped
+      and logged automatically, with no pop-ups. Timing uses the clock, so
+      closing the lid or letting the computer sleep never loses time.
+    </p>
+    <ul>
+      <li>Add, rename, remove and reorder your tasks in the Manage Tasks tab</li>
+      <li>See time per task as a bar chart and table for today, this week, this month or all time</li>
+      <li>Export a spreadsheet (.xlsx) to your Downloads folder</li>
+      <li>Optionally keep your data in a synced folder (Dropbox, OneDrive, Nextcloud, Syncthing) for automatic backup</li>
+      <li>Works offline: all data stays on your computer as plain text and CSV files</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">time-the-task.desktop</launchable>
+  <url type="homepage">https://usefulapplab.github.io/time-the-task/</url>
+  <url type="bugtracker">https://github.com/usefulapplab/time-the-task/issues</url>
+  <url type="vcs-browser">https://github.com/usefulapplab/time-the-task</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Time Summary: time per task as a bar chart and table</caption>
+      <image>https://usefulapplab.github.io/time-the-task/assets/screenshot-summary.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Time Summary in the light theme</caption>
+      <image>https://usefulapplab.github.io/time-the-task/assets/screenshot-summary-light.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Manage Tasks: add, rename, remove and reorder tasks</caption>
+      <image>https://usefulapplab.github.io/time-the-task/assets/screenshot-manage.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Choose a data folder, for example inside a synced cloud folder</caption>
+      <image>https://usefulapplab.github.io/time-the-task/assets/screenshot-data-folder.png</image>
+    </screenshot>
+  </screenshots>
+  <categories>
+    <category>Utility</category>
+    <category>Clock</category>
+  </categories>
+  <keywords>
+    <keyword>timer</keyword>
+    <keyword>time tracking</keyword>
+    <keyword>tasks</keyword>
+  </keywords>
+  <provides>
+    <binary>time-the-task</binary>
+  </provides>
+  <releases>
+    <release version="1.0.2" date="2026-12-22">
+      <description><p>New Choose Data Folder option in Manage Tasks: keep your tasks and time log in a synced folder (Dropbox, OneDrive, Nextcloud, Syncthing) for automatic backup.</p></description>
+    </release>
+    <release version="1.0.1" date="2026-12-22">
+      <description><p>Fix blank minimize, maximize and close buttons in the titlebar, let the titlebar follow the dark or light theme, and show the full idle status text.</p></description>
+    </release>
+    <release version="1.0.0" date="2026-12-22">
+      <description><p>First release: top-bar timer with one-click task switching, task manager, time summary and spreadsheet export.</p></description>
+    </release>
+  </releases>
+  <content_rating type="oars-1.1"/>
+</component>
