@@ -21,6 +21,7 @@ from gi.repository import Gtk, GLib, Gdk, GdkPixbuf, GObject, AyatanaAppIndicato
 import cairo  # noqa: E402,F401  (via gi; used by DrawingArea)
 
 RANGE_LABELS = dict(RANGES)
+SLEEP_CHECK_SECONDS = 5
 
 
 def open_path(path):
@@ -991,9 +992,10 @@ class TimeTheTask:
         if self.engine.data_dir_warning:
             print(f"[{now().isoformat(timespec='seconds')}] {self.engine.data_dir_warning}", flush=True)
         self.window = None
-        if self.engine.resumed:
-            print(f"[{now().isoformat(timespec='seconds')}] resumed running timer: {self.engine.active_task} "
-                  f"since {self.engine.start_dt.isoformat(timespec='seconds')}", flush=True)
+        if self.engine.recovered:
+            task, row = self.engine.recovered
+            print(f"[{now().isoformat(timespec='seconds')}] previous session of {task} was left unfinished; "
+                  f"logged {row}; starting idle", flush=True)
 
         self.ind = AppIndicator.Indicator.new(
             APP_ID, "timer-idle", AppIndicator.IndicatorCategory.APPLICATION_STATUS
@@ -1008,6 +1010,8 @@ class TimeTheTask:
         self.rebuild_menu()
         self.update_indicator()
         GLib.timeout_add_seconds(core.TICK_SECONDS, self.on_tick)
+        # Check for sleep/wake every few seconds so the top bar goes idle promptly.
+        GLib.timeout_add_seconds(SLEEP_CHECK_SECONDS, self._check_sleep_tick)
         # Shutdown, reboot, logout (and Ctrl+C / closing a terminal) send
         # SIGTERM/SIGHUP/SIGINT: stop and log the running task before exiting.
         self.sleep_detector = core.SleepDetector()
@@ -1079,6 +1083,11 @@ class TimeTheTask:
                   flush=True)
             self.refresh()
         self.sleep_detector.reset()
+
+    def _check_sleep_tick(self):
+        if self.check_sleep() is not None:
+            self.refresh()
+        return True
 
     def check_sleep(self):
         """Fallback sleep detection. If the computer slept while a task was
@@ -1216,6 +1225,7 @@ class TimeTheTask:
 
     def on_tick(self):
         self.check_sleep()
+        self.engine.heartbeat()  # last_seen in state.json, every 15 s while running
         self.update_indicator()
         if self.engine.tasks_changed():
             self.rebuild_menu()
@@ -1232,8 +1242,16 @@ def main():
     if not lock.acquire():
         print(f"{APP_NAME} is already running; exiting.", flush=True)
         return 0
-    TimeTheTask()
+    app = TimeTheTask()
     Gtk.main()
+    # Gtk.main() can also end if the display connection is lost (logout / shutdown).
+    if app.engine.active_task:
+        try:
+            row = app.engine.quit()
+            print(f"[{now().isoformat(timespec='seconds')}] exiting; stopped and logged {row}", flush=True)
+        except Exception as e:
+            print(f"[{now().isoformat(timespec='seconds')}] exiting; could not log the running task: {e}",
+                  flush=True)
     return 0
 
 

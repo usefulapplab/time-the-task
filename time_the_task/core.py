@@ -7,8 +7,11 @@ when the computer shuts down, reboots, logs out, or goes to sleep / suspend
 task. Sleep is detected without special permissions by comparing wall-clock
 time with time.monotonic(), which pauses while the machine is asleep; the
 session is logged as ending just before the sleep began. state.json holds the
-running timer and is written on every click; it is cleared by Stop, switching
-tasks, Quit, a termination signal, or sleep.
+running timer and is written on every click, plus a last_seen heartbeat while
+a task runs. Time the Task never auto-resumes on startup: an unfinished
+session left in state.json by an abrupt shutdown, power loss or crash is
+logged up to its last_seen heartbeat (or its start if none was recorded) and
+the timer starts idle.
 """
 import csv
 import fcntl
@@ -714,9 +717,11 @@ class TimerEngine:
         self.tasks = []
         self.tasks_mtime = None
         self.resumed = False
+        self.recovered = None  # unfinished session logged at startup, if any
         os.makedirs(self.dir, exist_ok=True)
         self.ensure_files()
         self.load_state()
+        self.close_unfinished()
 
     def repoint(self, directory):
         """Use a different data folder from now on and reload tasks/state."""
@@ -867,7 +872,30 @@ class TimerEngine:
             pass
         return self.tasks
 
+    def close_unfinished(self):
+        """Startup only: never auto-resume. If the previous instance left a
+        running session in state.json (abrupt shutdown, reboot, power loss or
+        crash), log it ending at its last_seen heartbeat (or its start if no
+        valid heartbeat was recorded), clear state.json and stay idle."""
+        if not self.active_task:
+            return None
+        end = self.loaded_last_seen
+        if end is None or end < self.start_dt:
+            end = self.start_dt
+        task = self.active_task
+        row = self.stop_current(end)
+        self.save_state()
+        self.resumed = False
+        self.recovered = (task, row)
+        return row
+
+    def heartbeat(self):
+        """Record last_seen = now in state.json while a task is running."""
+        if self.active_task:
+            self.save_state()
+
     def load_state(self):
+        self.loaded_last_seen = None
         try:
             with open(self.state_file, encoding="utf-8") as f:
                 st = json.load(f)
@@ -881,6 +909,7 @@ class TimerEngine:
                 else:
                     # state written by an older version: use the task's current rate
                     self.active_rate = load_rates(self.rates_file).get(task)
+                self.loaded_last_seen = parse_iso(str((st or {}).get("last_seen") or ""))
                 qb = st.get("quickbooks")
                 self.active_qb = {k: str(qb.get(k) or "") for k in ("customer", "service", "billable")} \
                     if isinstance(qb, dict) else {}
@@ -895,6 +924,7 @@ class TimerEngine:
             # Always record the rate this session started with (null = none), so a
             # restart or a later rate change cannot give it a different rate.
             st["hourly_rate"] = self.active_rate
+            st["last_seen"] = self.clock().isoformat(timespec="seconds")
             if self.active_qb and any(self.active_qb.values()):
                 st["quickbooks"] = dict(self.active_qb)
         else:
@@ -1063,7 +1093,7 @@ class TimerEngine:
 
 
 # ---------------------------------------------------------------- sleep detection
-SLEEP_GAP_SECONDS = 30
+SLEEP_GAP_SECONDS = 20
 
 
 class SleepDetector:

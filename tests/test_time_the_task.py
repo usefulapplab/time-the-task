@@ -140,15 +140,18 @@ class TestEngine(Base):
         self.assertEqual(rows[2][4], "10.0")
         self.assertEqual(self.e.active_task, "Alpha")
 
-    def test_state_survives_kill_and_resumes(self):
+    def test_unfinished_state_is_logged_and_starts_idle(self):
         self.e.select("Alpha")
-        # simulate a crash / kill -9: nothing cleaned up, time passes (e.g. lid closed)
+        # simulate a crash / kill -9: nothing cleaned up, time passes
         self.clock.advance(hours=3)
         e2 = TimerEngine(self.tmp, clock=self.clock)
-        self.assertTrue(e2.resumed)
-        self.assertEqual(e2.active_task, "Alpha")
-        self.assertEqual(e2.elapsed(), 3 * 3600)
-        self.assertEqual(len(self.log_rows()), 1)  # not logged yet
+        self.assertFalse(e2.resumed)
+        self.assertIsNone(e2.active_task)  # never auto-resumes
+        rows = self.log_rows()
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[1][1], "Alpha")
+        # no heartbeat recorded after start -> logged up to the start (0 minutes)
+        self.assertEqual(rows[1][4], "0.0")
 
     def test_quit_stops_and_logs(self):
         self.e.select("Alpha")
@@ -234,7 +237,8 @@ class TestTasks(Base):
         self.assertEqual(self.e.active_task, "Alpha Renamed")
         self.assertEqual(self.e.elapsed(), 900)
         e2 = TimerEngine(self.tmp, clock=self.clock)
-        self.assertEqual(e2.active_task, "Alpha Renamed")
+        self.assertIsNone(e2.active_task)  # startup never resumes
+        self.assertEqual(self.log_rows()[-1][1], "Alpha Renamed")
 
 
 def sample_sessions():

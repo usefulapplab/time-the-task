@@ -154,8 +154,9 @@ class TestQuickBooks(QBBase):
         with open(self.e.state_file, "w") as f:
             json.dump({"task": "Beta", "start_iso": "2026-12-22T09:30:00"}, f)
         e = TimerEngine(self.tmp, clock=Clock(datetime(2026, 12, 22, 12, 0)))
-        self.assertEqual(e.active_task, "Beta")
+        self.assertIsNone(e.active_task)  # leftover running session is logged, starts idle
         self.assertEqual(e.active_qb, {})
+        self.assertEqual(self.log_rows()[-1][1], "Beta")
         rows = self.csv_rows(e.export_quickbooks("all", directory=self.dl))
         self.assertEqual(rows[1], ["12/22/2026", "", "", "", "1.00", "", "", "Alpha"])
         # rate columns from 1.0.3 logs also load, and qb columns are appended after them

@@ -180,13 +180,11 @@ class TestRates(RateBase):
             self.assertEqual(json.load(f)["hourly_rate"], 150.0)
         self.e.set_rate("Alpha", "300")
         self.clock.advance(hours=1)
-        e2 = TimerEngine(self.tmp, clock=self.clock)  # restart
-        self.assertEqual(e2.active_task, "Alpha")
-        self.assertEqual(e2.active_rate, 150.0)
-        s = e2.summary("all")
-        self.assertEqual(s["rows"][0]["amount"], 150.0)
-        e2.stop()
-        self.assertEqual(self.rows()[1][6:], ["150.00", "150.00"])
+        e2 = TimerEngine(self.tmp, clock=self.clock)  # restart: never resumes
+        self.assertIsNone(e2.active_task)
+        # the unfinished session is logged with the rate it started with
+        self.assertEqual(self.rows()[1][1], "Alpha")
+        self.assertEqual(self.rows()[1][6], "150.00")
         # next session uses the new rate
         e2.select("Alpha")
         self.clock.advance(hours=1)
