@@ -21,12 +21,15 @@ Open **Manage Tasks…** from the menu:
 - **Rename**: double-click a task (or select it and click **Rename** / press F2) and edit it in place.
 - **Remove**: select a task and click **Remove** or press Delete.
 - **Reorder**: drag rows, or use **Move Up** / **Move Down**.
+- **Optional $/hour**: if you bill by the hour, click a task's **Optional $/hour** cell and type a rate (for example `150` or `$150.00`). Leave it blank if you do not charge by the hour. Clear the cell to remove a rate.
 
 Changes are saved to `tasks.txt` immediately and the top-bar menu updates. You can also edit `tasks.txt` by hand (one task per line); the menu reloads it automatically.
 
 ## Time Summary and export
 
 **Time Summary…** shows time per task as horizontal bars and a table (Task, Total Time, Sessions, Share) for **Today**, **This Week** (Monday to Sunday), **This Month** or **All Time**. The task that is running right now is included.
+
+If any session in the selected range was logged with an optional hourly rate, the table also shows an **Amount** column (hours × the rate logged with each session) and a total amount. Each logged session keeps the rate that was in effect when it started, so changing a rate later never changes earlier entries.
 
 **Export Spreadsheet** saves an `.xlsx` file named `time-the-task-YYYY-MM-DD-HHMMSS.xlsx` to your Downloads folder, with two sheets:
 
@@ -38,7 +41,7 @@ Changes are saved to `tasks.txt` immediately and the top-bar menu updates. You c
 - Snap install: `~/snap/time-the-task/current/`
 - Other installs (.deb or source): `~/.local/share/time-the-task/` (or `$XDG_DATA_HOME/time-the-task/`)
 
-Files: `tasks.txt`, `time_log.csv`, `state.json`, and `time-the-task.lock` (keeps a single copy running). A fresh install starts with an empty task list.
+Files: `tasks.txt`, `time_log.csv`, `state.json`, `rates.json` (only if you set an optional hourly rate), and `time-the-task.lock` (keeps a single copy running). A fresh install starts with an empty task list.
 
 ## Data Folder (cloud backup)
 
@@ -67,7 +70,7 @@ From source (needs `python3-gi gir1.2-gtk-3.0 gir1.2-ayatanaappindicator3-0.1 py
 ## Build
 
 ```bash
-packaging/build-deb.sh          # writes packages/time-the-task_1.0.2_all.deb
+packaging/build-deb.sh          # writes packages/time-the-task_1.0.3_all.deb
 snapcraft                      # builds the .snap (needs snapcraft + LXD or a multipass/remote builder)
 python3 -m unittest discover -s tests -v
 ```

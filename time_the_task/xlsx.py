@@ -96,22 +96,37 @@ def write_xlsx(path, sheets):
 
 
 def build_sheets(summary, range_label):
+    money = bool(summary.get("has_rates"))
     srows = [["Task", "Total Hours", "Total Minutes", "Formatted Time", "Sessions", "Share %"]]
+    if money:
+        srows[0].append("Amount ($)")
     for r in summary["rows"]:
         secs = r["seconds"]
-        srows.append([r["task"], round(secs / 3600, 2), round(secs / 60, 1), fmt_dur(secs),
-                      int(r["sessions"]), round(r["share"], 1)])
+        row = [r["task"], round(secs / 3600, 2), round(secs / 60, 1), fmt_dur(secs),
+               int(r["sessions"]), round(r["share"], 1)]
+        if money:
+            row.append(round(r["amount"], 2) if r.get("rated") and r.get("amount") is not None else "")
+        srows.append(row)
     tot = summary["total_seconds"]
-    srows.append(["Total (" + range_label + ")", round(tot / 3600, 2), round(tot / 60, 1), fmt_dur(tot),
-                  sum(int(r["sessions"]) for r in summary["rows"]), 100.0 if tot > 0 else 0.0])
+    total_row = ["Total (" + range_label + ")", round(tot / 3600, 2), round(tot / 60, 1), fmt_dur(tot),
+                 sum(int(r["sessions"]) for r in summary["rows"]), 100.0 if tot > 0 else 0.0]
+    if money:
+        total_row.append(round(summary.get("total_amount") or 0.0, 2))
+    srows.append(total_row)
     lrows = [["Date", "Task", "Start", "End", "Duration Minutes", "Formatted Duration"]]
+    if money:
+        lrows[0] += ["Hourly Rate ($)", "Amount ($)"]
     for s in summary["sessions"]:
         secs = max(0.0, (s.end - s.start).total_seconds())
-        lrows.append([s.start.strftime("%Y-%m-%d"), s.task + (" (running)" if s.live else ""),
-                      s.start.strftime("%H:%M:%S"), "" if s.live else s.end.strftime("%H:%M:%S"),
-                      round(secs / 60, 1), fmt_dur(secs)])
-    return [("Summary", srows, [32, 12, 14, 16, 10, 10]),
-            ("Log", lrows, [12, 32, 10, 10, 17, 18])]
+        row = [s.start.strftime("%Y-%m-%d"), s.task + (" (running)" if s.live else ""),
+               s.start.strftime("%H:%M:%S"), "" if s.live else s.end.strftime("%H:%M:%S"),
+               round(secs / 60, 1), fmt_dur(secs)]
+        if money:
+            rated = getattr(s, "rate", None) is not None
+            row += [round(s.rate, 2), round(s.amount or 0.0, 2)] if rated else ["", ""]
+        lrows.append(row)
+    return [("Summary", srows, [32, 12, 14, 16, 10, 10] + ([12] if money else [])),
+            ("Log", lrows, [12, 32, 10, 10, 17, 18] + ([15, 12] if money else []))]
 
 
 def export_summary(summary, range_label, directory=None, when=None):

@@ -20,6 +20,7 @@
     </p>
     <ul>
       <li>Add, rename, remove and reorder your tasks in the Manage Tasks tab</li>
+      <li>Optional: give a task an hourly rate ($/hour) to log the dollar amount</li>
       <li>See time per task as a bar chart and table for today, this week, this month or all time</li>
       <li>Export a spreadsheet (.xlsx) to your Downloads folder</li>
       <li>Optionally keep your data in a synced folder (Dropbox, OneDrive, Nextcloud, Syncthing) for automatic backup</li>
@@ -70,6 +71,9 @@
     <binary>time-the-task</binary>
   </provides>
   <releases>
+    <release version="1.0.3" date="2026-12-23">
+      <description><p>Optional hourly rate: give a task a $/hour rate in Manage Tasks to log the dollar amount. Leave it blank if you do not charge by the hour.</p></description>
+    </release>
     <release version="1.0.2" date="2026-12-22">
       <description><p>New Choose Data Folder option in Manage Tasks: keep your tasks and time log in a synced folder (Dropbox, OneDrive, Nextcloud, Syncthing) for automatic backup.</p></description>
     </release>

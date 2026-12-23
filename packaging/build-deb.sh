@@ -2,7 +2,7 @@
 # Build time-the-task_<version>_all.deb into packages/ using dpkg-deb.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-VERSION="${1:-1.0.2}"
+VERSION="${1:-1.0.3}"
 OUT="$ROOT/packages"
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT

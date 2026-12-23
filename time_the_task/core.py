@@ -9,6 +9,7 @@ import csv
 import fcntl
 import json
 import os
+import re
 import tempfile
 from datetime import datetime, timedelta
 
@@ -110,6 +111,76 @@ def fmt_dur(seconds):
 def trunc(name, n=LABEL_MAX):
     name = name.strip()
     return name if len(name) <= n else name[: n - 1].rstrip() + "\u2026"
+
+
+# ---------------------------------------------------------------- optional hourly rates (US dollars)
+RATES_FILE = "rates.json"
+RATE_COLUMNS = ["hourly_rate", "amount"]
+_RATE_RE = re.compile(r"^\$?\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?$|^\$\s*\.(\d{1,2})$|^\.(\d{1,2})$")
+
+
+def parse_rate(text):
+    """Parse an optional $/hour entry. Returns (rate, ok, message).
+
+    Blank -> (None, True, "") meaning no rate. Accepts 150, 150.00, $150,
+    $ 150, 1,250.50. Rejects negatives and anything else."""
+    t = "" if text is None else str(text).strip()
+    if not t:
+        return None, True, ""
+    m = _RATE_RE.match(t)
+    if not m:
+        if t.lstrip("$").strip().startswith("-"):
+            return None, False, "The hourly rate cannot be negative."
+        return None, False, "Enter the hourly rate as a number, e.g. 150 or 150.00, or leave it blank."
+    whole = (m.group(1) or "0").replace(",", "")
+    frac = m.group(2) or m.group(3) or m.group(4) or "0"
+    value = round(int(whole) + int(frac.ljust(2, "0")) / 100.0, 2)
+    if value > 1_000_000:
+        return None, False, "That hourly rate is too large."
+    return value, True, ""
+
+
+def fmt_rate(rate):
+    """Display a rate in the Manage Tasks column: blank when none."""
+    return "" if rate is None else f"${rate:,.2f}"
+
+
+def fmt_money(amount):
+    return "" if amount is None else f"${amount:,.2f}"
+
+
+def session_amount(seconds, rate):
+    """Dollar amount for a session: hours * rate, rounded to cents."""
+    if rate is None:
+        return None
+    return round(max(0.0, seconds) / 3600.0 * rate, 2)
+
+
+def load_rates(path):
+    """Current per-task rates {task: float}. Missing/corrupt file -> {}."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except Exception:
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    out = {}
+    for k, v in data.items():
+        try:
+            v = float(v)
+        except (TypeError, ValueError):
+            continue
+        if isinstance(k, str) and v >= 0 and v == v:
+            out[k] = round(v, 2)
+    return out
+
+
+def save_rates(path, rates):
+    rates = {k: round(float(v), 2) for k, v in rates.items() if v is not None}
+    if not rates and not os.path.exists(path):
+        return  # never create rates.json for people who do not use rates
+    atomic_write(path, json.dumps(rates, indent=2, sort_keys=True) + "\n")
 
 
 def parse_iso(s):
@@ -241,10 +312,24 @@ def task_rename(tasks, old, new):
 
 # ---------------------------------------------------------------- log
 class Session:
-    __slots__ = ("task", "start", "end", "live")
+    __slots__ = ("task", "start", "end", "live", "rate", "amount")
 
-    def __init__(self, task, start, end, live=False):
+    def __init__(self, task, start, end, live=False, rate=None, amount=None):
         self.task, self.start, self.end, self.live = task, start, end, live
+        self.rate, self.amount = rate, amount
+
+
+def _num_or_none(v):
+    if v is None:
+        return None
+    v = str(v).strip().replace("$", "").replace(",", "")
+    if not v:
+        return None
+    try:
+        x = float(v)
+    except ValueError:
+        return None
+    return x if x == x and x >= 0 else None
 
 
 def read_sessions(log_path):
@@ -263,7 +348,11 @@ def read_sessions(log_path):
                     continue
                 if name is None:
                     continue
-                out.append(Session(name, s, e))
+                rate = _num_or_none(r.get("hourly_rate"))
+                amount = _num_or_none(r.get("amount"))
+                if rate is not None and amount is None:
+                    amount = session_amount((e - s).total_seconds(), rate)
+                out.append(Session(name, s, e, rate=rate, amount=amount))
     except FileNotFoundError:
         pass
     return out
@@ -290,7 +379,7 @@ def _clip(s, lo, hi):
     return a, b
 
 
-def summarize(sessions, key, t, active_task=None, active_start=None, task_order=None):
+def summarize(sessions, key, t, active_task=None, active_start=None, task_order=None, active_rate=None):
     """Aggregate time per task for a range.
 
     Returns dict: rows=[{task, seconds, sessions, share}], total_seconds, sessions(list clipped).
@@ -299,8 +388,11 @@ def summarize(sessions, key, t, active_task=None, active_start=None, task_order=
     lo, hi = range_bounds(key, t)
     all_s = list(sessions)
     if active_task and active_start:
-        all_s.append(Session(active_task, active_start, max(t, active_start), live=True))
+        live_end = max(t, active_start)
+        all_s.append(Session(active_task, active_start, live_end, live=True, rate=active_rate,
+                             amount=session_amount((live_end - active_start).total_seconds(), active_rate)))
     agg, order, clipped = {}, [], []
+    rated_any = False
     for s in all_s:
         a, b = _clip(s, lo, hi)
         # count a session if it overlaps the range (zero-length sessions count if inside)
@@ -314,14 +406,28 @@ def summarize(sessions, key, t, active_task=None, active_start=None, task_order=
             order.append(s.task)
         agg[s.task]["seconds"] += secs
         agg[s.task]["sessions"] += 1
-        clipped.append(Session(s.task, a, b, s.live))
+        cs = Session(s.task, a, b, s.live, rate=s.rate)
+        if s.rate is not None:
+            full = (s.end - s.start).total_seconds()
+            if s.amount is not None and full > 0:
+                cs.amount = round(s.amount * secs / full, 2)  # prorate sessions cut by the range
+            else:
+                cs.amount = session_amount(secs, s.rate)
+            agg[s.task]["amount"] = agg[s.task].get("amount", 0.0) + cs.amount
+            agg[s.task]["rated"] = True
+            rated_any = True
+        clipped.append(cs)
     total = sum(v["seconds"] for v in agg.values())
     rank = {n: i for i, n in enumerate(task_order or [])}
     rows = sorted(agg.values(), key=lambda v: (-v["seconds"], rank.get(v["task"], 10**6), order.index(v["task"])))
     for v in rows:
         v["share"] = (v["seconds"] / total * 100.0) if total > 0 else 0.0
+        v.setdefault("amount", None)
+        v.setdefault("rated", False)
     clipped.sort(key=lambda s: s.start)
-    return {"rows": rows, "total_seconds": total, "sessions": clipped, "range": key}
+    total_amount = round(sum(v["amount"] or 0.0 for v in rows), 2) if rated_any else None
+    return {"rows": rows, "total_seconds": total, "sessions": clipped, "range": key,
+            "has_rates": rated_any, "total_amount": total_amount}
 
 
 def today_seconds(log_path, t, active_task=None, active_start=None):
@@ -331,7 +437,7 @@ def today_seconds(log_path, t, active_task=None, active_start=None):
 
 # ---------------------------------------------------------------- data folder choice
 PREFS_FILE = "prefs.json"
-DATA_FILES = ("tasks.txt", "time_log.csv", "state.json")
+DATA_FILES = ("tasks.txt", "time_log.csv", "state.json", RATES_FILE)
 
 
 def load_prefs(directory):
@@ -464,8 +570,11 @@ class TimerEngine:
         self.tasks_file = os.path.join(self.dir, "tasks.txt")
         self.log_file = os.path.join(self.dir, "time_log.csv")
         self.state_file = os.path.join(self.dir, "state.json")
+        self.rates_file = os.path.join(self.dir, RATES_FILE)
         self.active_task = None
         self.start_dt = None
+        self.active_rate = None  # rate in effect when the running session started
+        self.rates = {}
         self.tasks = []
         self.tasks_mtime = None
         self.resumed = False
@@ -479,9 +588,10 @@ class TimerEngine:
         self.tasks_file = os.path.join(self.dir, "tasks.txt")
         self.log_file = os.path.join(self.dir, "time_log.csv")
         self.state_file = os.path.join(self.dir, "state.json")
+        self.rates_file = os.path.join(self.dir, RATES_FILE)
         os.makedirs(self.dir, exist_ok=True)
         self.ensure_files()
-        self.active_task, self.start_dt = None, None
+        self.active_task, self.start_dt, self.active_rate = None, None, None
         self.load_state()
         self.read_tasks()
 
@@ -504,7 +614,61 @@ class TimerEngine:
         except OSError:
             self.tasks_mtime = None
         self.tasks = load_tasks(self.tasks_file)
+        self.rates = load_rates(self.rates_file)
         return self.tasks
+
+    # ------------------------------------------------------------ optional rates
+    def rate_for(self, task):
+        """Current optional $/hour for a task, or None."""
+        self.rates = load_rates(self.rates_file)
+        return self.rates.get(task)
+
+    def set_rate(self, task, text):
+        """Set or clear (blank text) a task's optional $/hour.
+        Returns (ok, message). Does not touch the running session's rate."""
+        rate, ok, msg = parse_rate(text)
+        if not ok:
+            return False, msg
+        rates = load_rates(self.rates_file)
+        before = rates.get(task)
+        if rate is None:
+            rates.pop(task, None)
+        else:
+            rates[task] = rate
+        self.rates = rates
+        if before == rate and (rate is not None or not os.path.exists(self.rates_file)):
+            return True, ""
+        try:
+            save_rates(self.rates_file, rates)
+        except OSError as e:
+            return False, f"Could not save the hourly rate: {e.strerror or e}"
+        if rate is None:
+            return True, f"Cleared the hourly rate for '{task}'." if before is not None else ""
+        return True, f"'{task}' is now {fmt_rate(rate)}/hour."
+
+    def rename_rate(self, old, new):
+        rates = load_rates(self.rates_file)
+        if old in rates:
+            rates[new] = rates.pop(old)
+            self.rates = rates
+            save_rates(self.rates_file, rates)
+
+    def drop_rate(self, task):
+        """Forget a removed task's current rate (logged sessions keep theirs)."""
+        rates = load_rates(self.rates_file)
+        if task in rates and task != self.active_task:
+            del rates[task]
+            self.rates = rates
+            save_rates(self.rates_file, rates)
+
+    def prune_rates(self):
+        """Drop rates of tasks no longer in the list (kept while still being timed)."""
+        rates = load_rates(self.rates_file)
+        keep = set(self.tasks) | ({self.active_task} if self.active_task else set())
+        pruned = {k: v for k, v in rates.items() if k in keep}
+        if pruned != rates:
+            save_rates(self.rates_file, pruned)
+        self.rates = pruned
 
     def tasks_changed(self):
         try:
@@ -529,6 +693,11 @@ class TimerEngine:
             if task and start:
                 self.active_task, self.start_dt = task, start
                 self.resumed = True
+                if "hourly_rate" in st:
+                    self.active_rate = _num_or_none(st.get("hourly_rate"))
+                else:
+                    # state written by an older version: use the task's current rate
+                    self.active_rate = load_rates(self.rates_file).get(task)
         except FileNotFoundError:
             pass
         except Exception:
@@ -537,11 +706,42 @@ class TimerEngine:
     def save_state(self):
         if self.active_task:
             st = {"task": self.active_task, "start_iso": self.start_dt.isoformat(timespec="seconds")}
+            # Always record the rate this session started with (null = none), so a
+            # restart or a later rate change cannot give it a different rate.
+            st["hourly_rate"] = self.active_rate
         else:
             st = {"task": None, "start_iso": None}
         atomic_write(self.state_file, json.dumps(st))
 
-    def append_log(self, task, start, end):
+    def _log_has_rate_columns(self):
+        try:
+            with open(self.log_file, newline="", encoding="utf-8") as f:
+                header = next(csv.reader(f), [])
+        except FileNotFoundError:
+            return False
+        return "hourly_rate" in header
+
+    def _add_rate_columns(self):
+        """Add trailing hourly_rate, amount columns; existing rows stay blank."""
+        with open(self.log_file, newline="", encoding="utf-8") as f:
+            rows = list(csv.reader(f))
+        if not rows:
+            rows = [list(CSV_HEADER)]
+        header = rows[0]
+        if "hourly_rate" in header:
+            return
+        width = len(header)
+        header = header + [c for c in RATE_COLUMNS if c not in header]
+        out = [header]
+        for r in rows[1:]:
+            r = list(r) + [""] * (width - len(r))
+            out.append(r + [""] * (len(header) - len(r)))
+        import io
+        buf = io.StringIO()
+        csv.writer(buf).writerows(out)
+        atomic_write(self.log_file, buf.getvalue())
+
+    def append_log(self, task, start, end, rate=None):
         self.ensure_files()
         secs = max(0.0, (end - start).total_seconds())
         row = [
@@ -552,6 +752,15 @@ class TimerEngine:
             f"{secs / 60:.1f}",
             f"{secs / 3600:.2f}",
         ]
+        has_cols = self._log_has_rate_columns()
+        if rate is not None and not has_cols:
+            self._add_rate_columns()
+            has_cols = True
+        if has_cols:
+            if rate is None:
+                row += ["", ""]
+            else:
+                row += [f"{rate:.2f}", f"{session_amount(secs, rate):.2f}"]
         with open(self.log_file, "a", newline="", encoding="utf-8") as f:
             csv.writer(f).writerow(row)
             f.flush()
@@ -566,8 +775,8 @@ class TimerEngine:
     def stop_current(self, at):
         row = None
         if self.active_task:
-            row = self.append_log(self.active_task, self.start_dt, at)
-        self.active_task, self.start_dt = None, None
+            row = self.append_log(self.active_task, self.start_dt, at, self.active_rate)
+        self.active_task, self.start_dt, self.active_rate = None, None, None
         return row
 
     def stop(self):
@@ -585,6 +794,7 @@ class TimerEngine:
         if self.active_task:
             self.stop_current(t)
         self.active_task, self.start_dt = task, t
+        self.active_rate = self.rate_for(task)
         self.save_state()
         return "started"
 
@@ -605,7 +815,8 @@ class TimerEngine:
 
     def summary(self, key, task_order=None):
         return summarize(read_sessions(self.log_file), key, self.clock(),
-                         self.active_task, self.start_dt, task_order or self.tasks)
+                         self.active_task, self.start_dt, task_order or self.tasks,
+                         active_rate=self.active_rate)
 
 
 class SingleInstanceLock:

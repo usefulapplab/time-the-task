@@ -8,6 +8,7 @@ import sys
 from . import core
 from .core import (APP_ID, APP_NAME, RANGES, TimerEngine, SingleInstanceLock, fmt_dur, trunc,
                    task_add, task_remove, task_move, task_rename, autostart_file, launch_command,
+                   fmt_rate, fmt_money,
                    icon_dir, now)
 from .xlsx import export_summary
 from . import theme
@@ -403,7 +404,7 @@ class MainWindow(Gtk.Window):
         box.pack_start(_card((chart_title, False), (self.chart, True), pad=12), False, False, 0)
 
         # table: Task, Total Time, Sessions, Share
-        self.store = Gtk.ListStore(str, str, int, str, float, str)
+        self.store = Gtk.ListStore(str, str, int, str, float, str, str, int)
         self.tree = Gtk.TreeView(model=self.store)
         self.tree.set_headers_visible(True)
 
@@ -435,6 +436,16 @@ class MainWindow(Gtk.Window):
         share_col.add_attribute(pb, "color", 5)
         share_col.set_min_width(170)
         self.tree.append_column(share_col)
+        # Optional Amount column: only shown when a session in the range has an hourly rate
+        amt_r = Gtk.CellRendererText()
+        amt_r.set_property("xalign", 1.0)
+        amt_r.set_property("ypad", 7)
+        self.amount_col = Gtk.TreeViewColumn("Amount", amt_r, text=6)
+        self.amount_col.add_attribute(amt_r, "weight", 7)
+        self.amount_col.set_alignment(1.0)
+        self.amount_col.set_min_width(100)
+        self.amount_col.set_visible(False)
+        self.tree.append_column(self.amount_col)
 
         sw = Gtk.ScrolledWindow()
         sw.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
@@ -460,7 +471,11 @@ class MainWindow(Gtk.Window):
         return box
 
     def _draw_dot(self, _col, cell, model, it, _data=None):
-        cell.set_property("markup", f'<span foreground="{model[it][5]}" size="large">\u25cf</span>')
+        color = model[it][5]
+        if color.startswith("rgba"):
+            cell.set_property("markup", "")
+            return
+        cell.set_property("markup", f'<span foreground="{color}" size="large">\u25cf</span>')
 
     def _on_range(self, btn, key):
         if btn.get_active():
@@ -485,12 +500,22 @@ class MainWindow(Gtk.Window):
         self._summary = s
         order = self._color_order()
         self.store.clear()
+        show_money = bool(s.get("has_rates"))
+        self.amount_col.set_visible(show_money)
         for r in s["rows"]:
+            amount = fmt_money(r.get("amount")) if (show_money and r.get("rated")) else ""
             self.store.append([r["task"], fmt_dur(r["seconds"]), int(r["sessions"]),
-                               f"{r['share']:.0f}%", float(r["share"]), theme.task_color(r["task"], order)])
+                               f"{r['share']:.0f}%", float(r["share"]), theme.task_color(r["task"], order),
+                               amount, 400])
+        if show_money and s["rows"]:
+            sessions = sum(int(r["sessions"]) for r in s["rows"])
+            self.store.append(["Total", fmt_dur(s["total_seconds"]), sessions, "", 0.0,
+                               "rgba(0,0,0,0)", fmt_money(s.get("total_amount")), 700])
         label = RANGE_LABELS[self.range_key]
         if s["rows"]:
             self.total_label.set_text(f"{label} \u00b7 {len(s['rows'])} task{'s' if len(s['rows']) != 1 else ''}")
+            if show_money:
+                self.total_label.set_text(self.total_label.get_text() + f" \u00b7 {fmt_money(s.get('total_amount'))}")
         else:
             self.total_label.set_text(f"{label}: no time logged")
 
@@ -608,7 +633,7 @@ class MainWindow(Gtk.Window):
         box.pack_start(add, False, False, 0)
 
         mid = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
-        self.tstore = Gtk.ListStore(str)
+        self.tstore = Gtk.ListStore(str, str)
         self.ttree = Gtk.TreeView(model=self.tstore)
         self.ttree.set_reorderable(True)
         self.ttree.set_headers_visible(True)
@@ -621,7 +646,18 @@ class MainWindow(Gtk.Window):
         self.renderer.connect("editing-canceled", lambda *_a: setattr(self, "_editing", False))
         self._editing = False
         col = Gtk.TreeViewColumn("Tasks (shown in this order in the top-bar menu)", self.renderer, text=0)
+        col.set_expand(True)
         self.ttree.append_column(col)
+        self.rate_renderer = Gtk.CellRendererText()
+        self.rate_renderer.set_property("editable", True)
+        self.rate_renderer.set_property("ypad", 9)
+        self.rate_renderer.set_property("xpad", 6)
+        self.rate_renderer.connect("edited", self.on_rate_edited)
+        self.rate_renderer.connect("editing-started", lambda *_a: setattr(self, "_editing", True))
+        self.rate_renderer.connect("editing-canceled", lambda *_a: setattr(self, "_editing", False))
+        rate_col = Gtk.TreeViewColumn("Optional $/hour", self.rate_renderer, text=1)
+        rate_col.set_min_width(130)
+        self.ttree.append_column(rate_col)
         self.ttree.connect("key-press-event", self.on_tree_key)
         self.tstore.connect("row-deleted", self._on_rows_changed)
         self.tstore.connect("rows-reordered", self._on_rows_changed)
@@ -641,7 +677,8 @@ class MainWindow(Gtk.Window):
             btn.connect("clicked", cb)
             side.pack_start(btn, False, False, 0)
         hint = _cls(Gtk.Label(xalign=0), "ttt-hint")
-        hint.set_markup("Double-click to rename.\nDrag rows to reorder.\nPress Delete to remove.")
+        hint.set_markup("Double-click to rename.\nDrag rows to reorder.\nPress Delete to remove.\n\n"
+                        "Optional: click the $/hour\ncell to set an hourly rate.")
         hint.set_line_wrap(True)
         side.pack_end(hint, False, False, 4)
         mid.pack_start(side, False, False, 0)
@@ -720,8 +757,9 @@ class MainWindow(Gtk.Window):
             select = self.selected_task()
         self._loading = True
         self.tstore.clear()
+        rates = self.engine.rates
         for t in self.engine.tasks:
-            self.tstore.append([t])
+            self.tstore.append([t, fmt_rate(rates.get(t))])
         self._loading = False
         if select in self.engine.tasks:
             i = self.engine.tasks.index(select)
@@ -734,6 +772,7 @@ class MainWindow(Gtk.Window):
     def _save(self, tasks, select=None, message=""):
         self.engine.write_tasks(tasks)
         self.engine.read_tasks()
+        self.engine.prune_rates()
         self.refresh_tasks(select)
         self.app.on_tasks_updated()
         self.manage_status.set_text(message)
@@ -757,6 +796,7 @@ class MainWindow(Gtk.Window):
         tasks, ok, msg = task_remove(self.engine.tasks, sel)
         if ok:
             nxt = tasks[min(idx, len(tasks) - 1)] if tasks else None
+            self.engine.drop_rate(sel)
             if self.engine.active_task == sel:
                 msg += " (it is still being timed; it stays in the menu until you stop it)"
             self._save(tasks, nxt, msg)
@@ -787,10 +827,24 @@ class MainWindow(Gtk.Window):
         tasks, ok, msg = task_rename(self.engine.tasks, old, new_text)
         if ok:
             self.engine.rename_active(old, tasks[i])
+            self.engine.rename_rate(old, tasks[i])
             self._save(tasks, tasks[i], msg)
         else:
             self.refresh_tasks(old)
             self.manage_status.set_text(msg)
+
+    def on_rate_edited(self, _r, path_str, new_text):
+        self._editing = False
+        i = int(path_str)
+        if i >= len(self.engine.tasks):
+            return
+        task = self.engine.tasks[i]
+        ok, msg = self.engine.set_rate(task, new_text)
+        self.refresh_tasks(task)
+        if msg:
+            self.manage_status.set_text(msg)
+        if ok:
+            self.refresh_summary()
 
     def on_tree_key(self, _w, event):
         if event.keyval == Gdk.KEY_Delete:
