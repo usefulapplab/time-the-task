@@ -2,6 +2,8 @@
 
 A dead-simple timer in the Ubuntu top bar for tracking time spent on your tasks, clients or projects.
 
+Good for attorneys, real estate agents, accountants, consultants, freelancers, contractors, bookkeepers, designers, developers, and anyone who tracks time for clients or projects.
+
 ## Using it
 
 - Click the stopwatch icon in the top bar to drop down your tasks.

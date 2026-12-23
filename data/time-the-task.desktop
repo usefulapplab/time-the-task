@@ -8,5 +8,5 @@ Exec=time-the-task
 Icon=time-the-task
 Terminal=false
 Categories=Utility;GTK;Clock;
-Keywords=timer;time;tracking;tasks;clients;projects;
+Keywords=timer;time;tracking;tasks;clients;projects;attorney;lawyer;real estate;accountant;consultant;freelancer;contractor;billable hours;
 StartupNotify=false

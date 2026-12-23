@@ -4,11 +4,14 @@
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
   <name>Time the Task</name>
-  <summary>Top-bar timer for tasks, clients and projects</summary>
+  <summary>Simple top-bar time tracker for clients and projects</summary>
   <developer id="io.github.usefulapplab">
     <name>Useful App Lab</name>
   </developer>
   <description>
+    <p>
+      Good for attorneys, real estate agents, accountants, consultants, freelancers, contractors, bookkeepers, designers, developers, and anyone who tracks time for clients or projects.
+    </p>
     <p>
       Time the Task sits in the top bar. Click the icon, pick a task, and it
       starts timing. Click another task to switch: the previous one is stopped
@@ -52,7 +55,16 @@
   <keywords>
     <keyword>timer</keyword>
     <keyword>time tracking</keyword>
+    <keyword>time tracker</keyword>
     <keyword>tasks</keyword>
+    <keyword>attorney</keyword>
+    <keyword>lawyer</keyword>
+    <keyword>real estate</keyword>
+    <keyword>accountant</keyword>
+    <keyword>consultant</keyword>
+    <keyword>freelancer</keyword>
+    <keyword>contractor</keyword>
+    <keyword>billable hours</keyword>
   </keywords>
   <provides>
     <binary>time-the-task</binary>
