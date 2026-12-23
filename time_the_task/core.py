@@ -60,9 +60,14 @@ def downloads_dir(environ=None, runner=None):
 
 
 def autostart_file(environ=None):
+    """Desktop file that starts the app at login. Inside a snap this is
+    $SNAP_USER_DATA/.config/autostart, which snapd's autostart helper reads
+    when meta/snap.yaml declares `autostart:`. A strict snap cannot write to
+    the real ~/.config/autostart."""
     env = os.environ if environ is None else environ
     if env.get("SNAP"):
-        cfg = os.path.join(real_home(env), ".config")
+        base = env.get("SNAP_USER_DATA") or os.path.expanduser("~")
+        cfg = os.path.join(base, ".config")
     else:
         cfg = env.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
         if not os.path.isabs(cfg):

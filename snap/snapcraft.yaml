@@ -39,6 +39,8 @@ apps:
     command: bin/time-the-task
     extensions: [gnome]
     desktop: usr/share/applications/time-the-task.desktop
+    # Start at Login writes $SNAP_USER_DATA/.config/autostart/time-the-task.desktop.
+    autostart: time-the-task.desktop
     common-id: io.github.usefulapplab.timethetask
     plugs:
       - desktop

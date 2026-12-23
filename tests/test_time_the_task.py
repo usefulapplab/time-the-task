@@ -85,8 +85,9 @@ class TestPaths(unittest.TestCase):
 
     def test_autostart_path(self):
         self.assertEqual(core.autostart_file({"XDG_CONFIG_HOME": "/c"}), "/c/autostart/time-the-task.desktop")
-        self.assertEqual(core.autostart_file({"SNAP": "/snap/time-the-task/x", "SNAP_REAL_HOME": "/home/u"}),
-                         "/home/u/.config/autostart/time-the-task.desktop")
+        self.assertEqual(core.autostart_file({"SNAP": "/snap/time-the-task/x", "SNAP_REAL_HOME": "/home/u",
+                                              "SNAP_USER_DATA": "/home/u/snap/time-the-task/x"}),
+                         "/home/u/snap/time-the-task/x/.config/autostart/time-the-task.desktop")
         self.assertEqual(core.launch_command({"SNAP": "/snap/x"}), "/snap/bin/time-the-task")
 
     def test_downloads_fallback(self):

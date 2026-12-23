@@ -1041,6 +1041,9 @@ class TimeTheTask:
                 os.remove(path)
         except OSError as e:
             print(f"autostart change failed: {e}", flush=True)
+            item.handler_block_by_func(self.on_autostart)
+            item.set_active(self.autostart_enabled())
+            item.handler_unblock_by_func(self.on_autostart)
 
     # ---------- timer actions ----------
     def on_stop(self, _w=None):

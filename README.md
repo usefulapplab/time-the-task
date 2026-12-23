@@ -53,7 +53,7 @@ At the bottom of **Manage Tasks** the **DATA FOLDER** card shows where your `tas
 
 ## Start at Login
 
-Tick **Start at Login** in the menu to create `~/.config/autostart/time-the-task.desktop`; untick it to remove it.
+Tick **Start at Login** in the menu to start Time the Task when you log in; untick it to stop that. The snap saves this in its own folder, `~/snap/time-the-task/current/.config/autostart/time-the-task.desktop`; other installs use `~/.config/autostart/time-the-task.desktop`.
 
 ## Install
 
