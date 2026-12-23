@@ -459,6 +459,12 @@ class MainWindow(Gtk.Window):
         self.export_btn.set_tooltip_text("Save an .xlsx spreadsheet of this range to your Downloads folder")
         self.export_btn.connect("clicked", self.on_export)
         exp.pack_start(self.export_btn, False, False, 0)
+        self.qb_export_btn = Gtk.Button(label="Export for QuickBooks (CSV)")
+        self.qb_export_btn.set_tooltip_text(
+            "Optional: save a CSV of this range's logged sessions for QuickBooks to your Downloads folder. "
+            "Every field is optional; blanks are fine.")
+        self.qb_export_btn.connect("clicked", self.on_export_quickbooks)
+        exp.pack_start(self.qb_export_btn, False, False, 0)
         self.export_status = _cls(Gtk.Label(xalign=0), "status-ok")
         self.export_status.set_ellipsize(3)  # PANGO_ELLIPSIZE_END
         exp.pack_start(self.export_status, True, True, 0)
@@ -618,6 +624,18 @@ class MainWindow(Gtk.Window):
         print(f"[{now().isoformat(timespec='seconds')}] exported {path}", flush=True)
         return path
 
+    def on_export_quickbooks(self, _b=None):
+        try:
+            path = self.engine.export_quickbooks(self.range_key)
+        except Exception as e:
+            self.export_status.set_text(f"QuickBooks export failed: {e}")
+            return None
+        self.last_export = path
+        self.export_status.set_text(f"\u2713 Saved {os.path.basename(path)} to {os.path.dirname(path)}")
+        self.open_export_btn.show()
+        print(f"[{now().isoformat(timespec='seconds')}] exported {path}", flush=True)
+        return path
+
     # ------------------------------------------------ Manage Tasks tab
     def _build_manage(self):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin=16)
@@ -687,6 +705,60 @@ class MainWindow(Gtk.Window):
         self.manage_status = _cls(Gtk.Label(xalign=0), "muted")
         box.pack_start(self.manage_status, False, False, 0)
 
+        # Optional QuickBooks details (collapsed by default, everything optional)
+        self.qb_expander = Gtk.Expander(label="Optional QuickBooks details")
+        qb_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=8)
+        name_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        name_row.pack_start(_cls(Gtk.Label(label="Your name (optional)", xalign=0), "muted"), False, False, 0)
+        self.qb_name_entry = Gtk.Entry()
+        self.qb_name_entry.set_placeholder_text("Optional \u2014 leave blank if you like")
+        self.qb_name_entry.set_text(core.qb_name(self.engine.base_dir))
+        self.qb_name_entry.connect("changed", self.on_qb_name_changed)
+        name_row.pack_start(self.qb_name_entry, True, True, 0)
+        qb_box.pack_start(name_row, False, False, 0)
+
+        self.qstore = Gtk.ListStore(str, str, str, str)
+        self.qtree = Gtk.TreeView(model=self.qstore)
+        qt = Gtk.CellRendererText()
+        qt.set_property("ypad", 6)
+        qcol = Gtk.TreeViewColumn("Task", qt, text=0)
+        qcol.set_expand(True)
+        self.qtree.append_column(qcol)
+        for idx, title in ((1, "Customer (optional)"), (2, "Service (optional)")):
+            r = Gtk.CellRendererText()
+            r.set_property("editable", True)
+            r.set_property("ypad", 6)
+            r.connect("edited", self.on_qb_cell_edited, idx)
+            c = Gtk.TreeViewColumn(title, r, text=idx)
+            c.set_min_width(150)
+            self.qtree.append_column(c)
+        br = Gtk.CellRendererCombo()
+        self.qb_bill_model = Gtk.ListStore(str, str)
+        for _k, label in core.QB_BILLABLE_CHOICES:
+            self.qb_bill_model.append([label, _k])
+        br.set_property("model", self.qb_bill_model)
+        br.set_property("text-column", 0)
+        br.set_property("editable", True)
+        br.set_property("has-entry", False)
+        br.set_property("ypad", 6)
+        br.connect("edited", self.on_qb_billable_edited)
+        bc = Gtk.TreeViewColumn("Billable (optional)", br, text=3)
+        bc.set_min_width(130)
+        self.qtree.append_column(bc)
+        qsw = Gtk.ScrolledWindow()
+        qsw.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+        qsw.set_min_content_height(120)
+        qsw.set_max_content_height(180)
+        qsw.set_propagate_natural_height(True)
+        qsw.add(self.qtree)
+        qb_box.pack_start(qsw, False, False, 0)
+        qb_box.pack_start(_cls(Gtk.Label(
+            label="Used only by Export for QuickBooks. Leave any or all blank. "
+                  "Changes apply to sessions started from now on.", xalign=0), "ttt-hint"),
+            False, False, 0)
+        self.qb_expander.add(qb_box)
+        box.pack_start(self.qb_expander, False, False, 0)
+
         # DATA FOLDER card
         df = _cls(Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10), "ttt-card")
         df.set_border_width(10)
@@ -712,6 +784,52 @@ class MainWindow(Gtk.Window):
         self.refresh_data_folder()
         self._loading = False
         return box
+
+    # ------------------------------------------------ optional QuickBooks details
+    def refresh_qb(self):
+        if not hasattr(self, "qstore"):
+            return
+        labels = dict((k, l) for k, l in core.QB_BILLABLE_CHOICES)
+        self._qb_loading = True
+        self.qstore.clear()
+        for t in self.engine.tasks:
+            d = self.engine.qb.get(t) or {}
+            self.qstore.append([t, d.get("customer", ""), d.get("service", ""),
+                                labels.get(d.get("billable", ""), "")])
+        self._qb_loading = False
+
+    def on_qb_name_changed(self, entry):
+        try:
+            core.save_qb_name(self.engine.base_dir, entry.get_text())
+        except OSError as e:
+            self.manage_status.set_text(f"Could not save the name: {e.strerror or e}")
+
+    def _qb_task_at(self, path_str):
+        i = int(path_str)
+        tasks = self.engine.tasks
+        return tasks[i] if 0 <= i < len(tasks) else None
+
+    def on_qb_cell_edited(self, _r, path_str, new_text, idx):
+        task = self._qb_task_at(path_str)
+        if task is None:
+            return
+        field = "customer" if idx == 1 else "service"
+        ok, msg = self.engine.set_qb(task, **{field: new_text})
+        self.engine.read_tasks()
+        self.refresh_qb()
+        if msg:
+            self.manage_status.set_text(msg)
+
+    def on_qb_billable_edited(self, _r, path_str, new_text):
+        task = self._qb_task_at(path_str)
+        if task is None:
+            return
+        key = {l.lower(): k for k, l in core.QB_BILLABLE_CHOICES}.get((new_text or "").strip().lower(), "")
+        ok, msg = self.engine.set_qb(task, billable=key)
+        self.engine.read_tasks()
+        self.refresh_qb()
+        if msg:
+            self.manage_status.set_text(msg)
 
     # ------------------------------------------------ data folder
     def refresh_data_folder(self):
@@ -760,6 +878,7 @@ class MainWindow(Gtk.Window):
         rates = self.engine.rates
         for t in self.engine.tasks:
             self.tstore.append([t, fmt_rate(rates.get(t))])
+        self.refresh_qb()
         self._loading = False
         if select in self.engine.tasks:
             i = self.engine.tasks.index(select)

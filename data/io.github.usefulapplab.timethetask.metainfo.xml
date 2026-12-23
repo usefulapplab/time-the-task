@@ -23,6 +23,7 @@
       <li>Optional: give a task an hourly rate ($/hour) to log the dollar amount</li>
       <li>See time per task as a bar chart and table for today, this week, this month or all time</li>
       <li>Export a spreadsheet (.xlsx) to your Downloads folder</li>
+      <li>Optional: export a CSV for QuickBooks, with every field optional</li>
       <li>Optionally keep your data in a synced folder (Dropbox, OneDrive, Nextcloud, Syncthing) for automatic backup</li>
       <li>Works offline: all data stays on your computer as plain text and CSV files</li>
     </ul>

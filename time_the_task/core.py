@@ -310,13 +310,126 @@ def task_rename(tasks, old, new):
     return tasks, True, f"Renamed '{old}' to '{new}'."
 
 
+# ---------------------------------------------------------------- optional QuickBooks details
+QB_FILE = "quickbooks.json"
+QB_COLUMNS = ["qb_customer", "qb_service", "qb_billable"]
+QB_NAME_PREF = "quickbooks_name"
+QB_HEADER = ["Date", "Name", "Customer", "Service", "Hours", "Billable", "Hourly Rate", "Description"]
+QB_BILLABLE_CHOICES = (("", ""), ("yes", "Yes"), ("no", "No"))
+
+
+def _clean_billable(v):
+    v = "" if v is None else str(v).strip().lower()
+    return v if v in ("yes", "no") else ""
+
+
+def load_qb(path):
+    """Optional per-task QuickBooks details {task: {customer, service, billable}}.
+    Missing/corrupt file -> {}."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except Exception:
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    out = {}
+    for k, v in data.items():
+        if not isinstance(k, str) or not isinstance(v, dict):
+            continue
+        d = {"customer": str(v.get("customer") or "").strip(),
+             "service": str(v.get("service") or "").strip(),
+             "billable": _clean_billable(v.get("billable"))}
+        if any(d.values()):
+            out[k] = d
+    return out
+
+
+def save_qb(path, details):
+    clean = {}
+    for k, v in details.items():
+        d = {f: str(v.get(f) or "").strip() for f in ("customer", "service")}
+        d["billable"] = _clean_billable(v.get("billable"))
+        if any(d.values()):
+            clean[k] = d
+    if not clean and not os.path.exists(path):
+        return  # never create the file for people who do not use it
+    atomic_write(path, json.dumps(clean, indent=2, sort_keys=True) + "\n")
+
+
+def qb_name(base_dir):
+    """Optional person name for the QuickBooks export ('' if blank)."""
+    v = load_prefs(base_dir).get(QB_NAME_PREF)
+    return v.strip() if isinstance(v, str) else ""
+
+
+def save_qb_name(base_dir, name):
+    prefs = load_prefs(base_dir)
+    name = (name or "").strip()
+    if name:
+        prefs[QB_NAME_PREF] = name
+    else:
+        prefs.pop(QB_NAME_PREF, None)
+    save_prefs(base_dir, prefs)
+
+
+def quickbooks_rows(sessions, name=""):
+    """Rows for the QuickBooks CSV: header + one row per logged session.
+
+    Every field is optional; blank values are written as blank cells."""
+    rows = [list(QB_HEADER)]
+    for s in sessions:
+        if s.live:
+            continue
+        secs = max(0.0, (s.end - s.start).total_seconds())
+        bill = _clean_billable(getattr(s, "qb_billable", ""))
+        rows.append([
+            s.start.strftime("%m/%d/%Y"),
+            name or "",
+            getattr(s, "qb_customer", "") or "",
+            getattr(s, "qb_service", "") or "",
+            f"{secs / 3600:.2f}",
+            {"yes": "Yes", "no": "No"}.get(bill, ""),
+            "" if s.rate is None else f"{s.rate:.2f}",
+            getattr(s, "qb_description", "") or s.task or "",
+        ])
+    return rows
+
+
+def export_quickbooks(sessions, name="", directory=None, when=None):
+    """Write the QuickBooks CSV to Downloads. Never refuses because a field is blank."""
+    directory = directory or downloads_dir()
+    os.makedirs(directory, exist_ok=True)
+    when = when or datetime.now()
+    base = f"{APP_ID}-quickbooks-{when.strftime('%Y-%m-%d-%H%M%S')}"
+    path = os.path.join(directory, base + ".csv")
+    i = 2
+    while os.path.exists(path):
+        path = os.path.join(directory, f"{base}-{i}.csv")
+        i += 1
+    import io
+    buf = io.StringIO()
+    csv.writer(buf).writerows(quickbooks_rows(sessions, name))
+    atomic_write(path, "\ufeff" + buf.getvalue())  # BOM so Excel opens UTF-8 names correctly
+    return path
+
+
 # ---------------------------------------------------------------- log
 class Session:
-    __slots__ = ("task", "start", "end", "live", "rate", "amount")
+    __slots__ = ("task", "start", "end", "live", "rate", "amount",
+                 "qb_customer", "qb_service", "qb_billable", "qb_description")
 
-    def __init__(self, task, start, end, live=False, rate=None, amount=None):
+    def __init__(self, task, start, end, live=False, rate=None, amount=None,
+                 qb_customer="", qb_service="", qb_billable="", qb_description=""):
         self.task, self.start, self.end, self.live = task, start, end, live
         self.rate, self.amount = rate, amount
+        self.qb_customer, self.qb_service = qb_customer or "", qb_service or ""
+        self.qb_billable, self.qb_description = qb_billable or "", qb_description or ""
+
+    def copy_qb(self, other):
+        self.qb_customer, self.qb_service = other.qb_customer, other.qb_service
+        self.qb_billable, self.qb_description = other.qb_billable, other.qb_description
+        return self
 
 
 def _num_or_none(v):
@@ -352,7 +465,11 @@ def read_sessions(log_path):
                 amount = _num_or_none(r.get("amount"))
                 if rate is not None and amount is None:
                     amount = session_amount((e - s).total_seconds(), rate)
-                out.append(Session(name, s, e, rate=rate, amount=amount))
+                out.append(Session(name, s, e, rate=rate, amount=amount,
+                                   qb_customer=(r.get("qb_customer") or "").strip(),
+                                   qb_service=(r.get("qb_service") or "").strip(),
+                                   qb_billable=_clean_billable(r.get("qb_billable")),
+                                   qb_description=(r.get("qb_description") or "").strip()))
     except FileNotFoundError:
         pass
     return out
@@ -379,7 +496,8 @@ def _clip(s, lo, hi):
     return a, b
 
 
-def summarize(sessions, key, t, active_task=None, active_start=None, task_order=None, active_rate=None):
+def summarize(sessions, key, t, active_task=None, active_start=None, task_order=None, active_rate=None,
+              active_qb=None):
     """Aggregate time per task for a range.
 
     Returns dict: rows=[{task, seconds, sessions, share}], total_seconds, sessions(list clipped).
@@ -389,8 +507,13 @@ def summarize(sessions, key, t, active_task=None, active_start=None, task_order=
     all_s = list(sessions)
     if active_task and active_start:
         live_end = max(t, active_start)
-        all_s.append(Session(active_task, active_start, live_end, live=True, rate=active_rate,
-                             amount=session_amount((live_end - active_start).total_seconds(), active_rate)))
+        live = Session(active_task, active_start, live_end, live=True, rate=active_rate,
+                       amount=session_amount((live_end - active_start).total_seconds(), active_rate))
+        if active_qb:
+            live.qb_customer = active_qb.get("customer", "")
+            live.qb_service = active_qb.get("service", "")
+            live.qb_billable = active_qb.get("billable", "")
+        all_s.append(live)
     agg, order, clipped = {}, [], []
     rated_any = False
     for s in all_s:
@@ -406,7 +529,7 @@ def summarize(sessions, key, t, active_task=None, active_start=None, task_order=
             order.append(s.task)
         agg[s.task]["seconds"] += secs
         agg[s.task]["sessions"] += 1
-        cs = Session(s.task, a, b, s.live, rate=s.rate)
+        cs = Session(s.task, a, b, s.live, rate=s.rate).copy_qb(s)
         if s.rate is not None:
             full = (s.end - s.start).total_seconds()
             if s.amount is not None and full > 0:
@@ -437,7 +560,7 @@ def today_seconds(log_path, t, active_task=None, active_start=None):
 
 # ---------------------------------------------------------------- data folder choice
 PREFS_FILE = "prefs.json"
-DATA_FILES = ("tasks.txt", "time_log.csv", "state.json", RATES_FILE)
+DATA_FILES = ("tasks.txt", "time_log.csv", "state.json", RATES_FILE, QB_FILE)
 
 
 def load_prefs(directory):
@@ -571,10 +694,13 @@ class TimerEngine:
         self.log_file = os.path.join(self.dir, "time_log.csv")
         self.state_file = os.path.join(self.dir, "state.json")
         self.rates_file = os.path.join(self.dir, RATES_FILE)
+        self.qb_file = os.path.join(self.dir, QB_FILE)
         self.active_task = None
         self.start_dt = None
         self.active_rate = None  # rate in effect when the running session started
+        self.active_qb = {}  # QuickBooks details in effect when the running session started
         self.rates = {}
+        self.qb = {}
         self.tasks = []
         self.tasks_mtime = None
         self.resumed = False
@@ -589,9 +715,10 @@ class TimerEngine:
         self.log_file = os.path.join(self.dir, "time_log.csv")
         self.state_file = os.path.join(self.dir, "state.json")
         self.rates_file = os.path.join(self.dir, RATES_FILE)
+        self.qb_file = os.path.join(self.dir, QB_FILE)
         os.makedirs(self.dir, exist_ok=True)
         self.ensure_files()
-        self.active_task, self.start_dt, self.active_rate = None, None, None
+        self.active_task, self.start_dt, self.active_rate, self.active_qb = None, None, None, {}
         self.load_state()
         self.read_tasks()
 
@@ -615,7 +742,50 @@ class TimerEngine:
             self.tasks_mtime = None
         self.tasks = load_tasks(self.tasks_file)
         self.rates = load_rates(self.rates_file)
+        self.qb = load_qb(self.qb_file)
         return self.tasks
+
+    # ------------------------------------------------------------ optional QuickBooks details
+    def qb_for(self, task):
+        d = load_qb(self.qb_file).get(task) or {}
+        return {"customer": d.get("customer", ""), "service": d.get("service", ""),
+                "billable": d.get("billable", "")}
+
+    def set_qb(self, task, customer=None, service=None, billable=None):
+        """Change optional QuickBooks details for a task (None = leave as is).
+        Blank values are always fine. Does not touch the running session."""
+        details = load_qb(self.qb_file)
+        d = dict(details.get(task) or {"customer": "", "service": "", "billable": ""})
+        if customer is not None:
+            d["customer"] = str(customer).strip()
+        if service is not None:
+            d["service"] = str(service).strip()
+        if billable is not None:
+            d["billable"] = _clean_billable(billable)
+        if any(d.values()):
+            details[task] = d
+        else:
+            details.pop(task, None)
+        self.qb = details
+        try:
+            save_qb(self.qb_file, details)
+        except OSError as e:
+            return False, f"Could not save the QuickBooks details: {e.strerror or e}"
+        return True, ""
+
+    def _qb_rename_drop_prune(self, action, old=None, new=None):
+        details = load_qb(self.qb_file)
+        before = dict(details)
+        if action == "rename" and old in details:
+            details[new] = details.pop(old)
+        elif action == "drop" and old in details and old != self.active_task:
+            del details[old]
+        elif action == "prune":
+            keep = set(self.tasks) | ({self.active_task} if self.active_task else set())
+            details = {k: v for k, v in details.items() if k in keep}
+        if details != before:
+            save_qb(self.qb_file, details)
+        self.qb = details
 
     # ------------------------------------------------------------ optional rates
     def rate_for(self, task):
@@ -652,6 +822,7 @@ class TimerEngine:
             rates[new] = rates.pop(old)
             self.rates = rates
             save_rates(self.rates_file, rates)
+        self._qb_rename_drop_prune("rename", old, new)
 
     def drop_rate(self, task):
         """Forget a removed task's current rate (logged sessions keep theirs)."""
@@ -660,6 +831,7 @@ class TimerEngine:
             del rates[task]
             self.rates = rates
             save_rates(self.rates_file, rates)
+        self._qb_rename_drop_prune("drop", task)
 
     def prune_rates(self):
         """Drop rates of tasks no longer in the list (kept while still being timed)."""
@@ -669,6 +841,7 @@ class TimerEngine:
         if pruned != rates:
             save_rates(self.rates_file, pruned)
         self.rates = pruned
+        self._qb_rename_drop_prune("prune")
 
     def tasks_changed(self):
         try:
@@ -698,6 +871,9 @@ class TimerEngine:
                 else:
                     # state written by an older version: use the task's current rate
                     self.active_rate = load_rates(self.rates_file).get(task)
+                qb = st.get("quickbooks")
+                self.active_qb = {k: str(qb.get(k) or "") for k in ("customer", "service", "billable")} \
+                    if isinstance(qb, dict) else {}
         except FileNotFoundError:
             pass
         except Exception:
@@ -709,6 +885,8 @@ class TimerEngine:
             # Always record the rate this session started with (null = none), so a
             # restart or a later rate change cannot give it a different rate.
             st["hourly_rate"] = self.active_rate
+            if self.active_qb and any(self.active_qb.values()):
+                st["quickbooks"] = dict(self.active_qb)
         else:
             st = {"task": None, "start_iso": None}
         atomic_write(self.state_file, json.dumps(st))
@@ -741,7 +919,35 @@ class TimerEngine:
         csv.writer(buf).writerows(out)
         atomic_write(self.log_file, buf.getvalue())
 
-    def append_log(self, task, start, end, rate=None):
+    def _log_header(self):
+        try:
+            with open(self.log_file, newline="", encoding="utf-8") as f:
+                return next(csv.reader(f), [])
+        except FileNotFoundError:
+            return []
+
+    def _add_columns(self, columns):
+        """Append trailing columns to the log; existing rows stay blank there."""
+        with open(self.log_file, newline="", encoding="utf-8") as f:
+            rows = list(csv.reader(f))
+        if not rows:
+            rows = [list(CSV_HEADER)]
+        header = rows[0]
+        missing = [c for c in columns if c not in header]
+        if not missing:
+            return
+        width = len(header)
+        header = header + missing
+        out = [header]
+        for r in rows[1:]:
+            r = list(r) + [""] * (width - len(r))
+            out.append(r + [""] * (len(header) - len(r)))
+        import io
+        buf = io.StringIO()
+        csv.writer(buf).writerows(out)
+        atomic_write(self.log_file, buf.getvalue())
+
+    def append_log(self, task, start, end, rate=None, qb=None):
         self.ensure_files()
         secs = max(0.0, (end - start).total_seconds())
         row = [
@@ -752,15 +958,22 @@ class TimerEngine:
             f"{secs / 60:.1f}",
             f"{secs / 3600:.2f}",
         ]
-        has_cols = self._log_has_rate_columns()
-        if rate is not None and not has_cols:
+        qb = qb or {}
+        qb_vals = [(qb.get("customer") or "").strip(), (qb.get("service") or "").strip(),
+                   _clean_billable(qb.get("billable"))]
+        header = self._log_header()
+        if rate is not None and "hourly_rate" not in header:
             self._add_rate_columns()
-            has_cols = True
-        if has_cols:
-            if rate is None:
-                row += ["", ""]
-            else:
-                row += [f"{rate:.2f}", f"{session_amount(secs, rate):.2f}"]
+        if any(qb_vals) and "qb_customer" not in header:
+            self._add_columns(QB_COLUMNS)
+        header = self._log_header()
+        tail = {"hourly_rate": "" if rate is None else f"{rate:.2f}",
+                "amount": "" if rate is None else f"{session_amount(secs, rate):.2f}",
+                "qb_customer": qb_vals[0], "qb_service": qb_vals[1], "qb_billable": qb_vals[2]}
+        base_width = len(CSV_HEADER)
+        extra = header[base_width:] if header[:base_width] == CSV_HEADER else \
+            [c for c in header if c not in CSV_HEADER]
+        row += [tail.get(c, "") for c in extra]
         with open(self.log_file, "a", newline="", encoding="utf-8") as f:
             csv.writer(f).writerow(row)
             f.flush()
@@ -775,8 +988,8 @@ class TimerEngine:
     def stop_current(self, at):
         row = None
         if self.active_task:
-            row = self.append_log(self.active_task, self.start_dt, at, self.active_rate)
-        self.active_task, self.start_dt, self.active_rate = None, None, None
+            row = self.append_log(self.active_task, self.start_dt, at, self.active_rate, self.active_qb)
+        self.active_task, self.start_dt, self.active_rate, self.active_qb = None, None, None, {}
         return row
 
     def stop(self):
@@ -795,6 +1008,7 @@ class TimerEngine:
             self.stop_current(t)
         self.active_task, self.start_dt = task, t
         self.active_rate = self.rate_for(task)
+        self.active_qb = self.qb_for(task)
         self.save_state()
         return "started"
 
@@ -816,7 +1030,21 @@ class TimerEngine:
     def summary(self, key, task_order=None):
         return summarize(read_sessions(self.log_file), key, self.clock(),
                          self.active_task, self.start_dt, task_order or self.tasks,
-                         active_rate=self.active_rate)
+                         active_rate=self.active_rate, active_qb=self.active_qb)
+
+    def quickbooks_sessions(self, key):
+        """Logged sessions in a range (the running one is not logged yet)."""
+        lo, hi = range_bounds(key, self.clock())
+        out = []
+        for s in read_sessions(self.log_file):
+            if lo is not None and (s.end < lo or s.start >= hi):
+                continue
+            out.append(s)
+        out.sort(key=lambda s: s.start)
+        return out
+
+    def export_quickbooks(self, key, directory=None, when=None):
+        return export_quickbooks(self.quickbooks_sessions(key), qb_name(self.base_dir), directory, when)
 
 
 class SingleInstanceLock:
