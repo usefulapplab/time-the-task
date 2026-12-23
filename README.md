@@ -50,10 +50,10 @@ Tick **Start at Login** in the menu to create `~/.config/autostart/time-the-task
 
 ## Install
 
-From the .deb package:
+From the Ubuntu App Center, search for **Time the Task** and click **Install**, or run:
 
 ```bash
-sudo apt install ./time-the-task_1.0.2_all.deb
+sudo snap install time-the-task
 ```
 
 From source (needs `python3-gi gir1.2-gtk-3.0 gir1.2-ayatanaappindicator3-0.1 python3-gi-cairo`):
@@ -73,3 +73,7 @@ python3 -m unittest discover -s tests -v
 ## License
 
 MIT. See `LICENSE`.
+
+Terms and Conditions: https://usefulapplab.github.io/time-the-task/terms.html
+
+Privacy Policy: https://usefulapplab.github.io/time-the-task/privacy.html
