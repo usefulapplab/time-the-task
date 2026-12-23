@@ -11,7 +11,7 @@ Good for attorneys, real estate agents, accountants, consultants, freelancers, c
 - Click another task to switch: the previous task is stopped and logged to `time_log.csv` automatically, with no pop-ups. Clicking the task that is already running does nothing.
 - **Stop Timer** is at the top of the menu (it is greyed out when nothing is running).
 - **Today** shows today's total, including the task that is running right now.
-- Timing uses the clock, so closing the lid, suspending or sleeping never loses time. If the app is killed or you log out, the running timer is kept and picked up again next launch. **Quit** stops and logs the running task.
+- Timing uses the clock, so the timer stays accurate while the app is running. If the app is killed or crashes, the running timer is kept and picked up again next launch. Closing the lid, suspending or sleeping stops and logs the running task, ending it at the moment the computer went to sleep, so sleep time is not counted. Shutting down, rebooting or logging out also stops and logs the running task. **Quit** stops and logs the running task too.
 
 ## Manage Tasks
 

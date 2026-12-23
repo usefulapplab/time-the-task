@@ -1,9 +1,14 @@
 """Time the Task - core logic (no GTK imports, so it is easy to test).
 
 Wall-clock timing: elapsed time is always computed from the saved start
-timestamp, never from tick counters, so closing the lid, suspend or sleep
-never loses time. state.json holds the running timer and is written on every
-click; it is only cleared by Stop, switching tasks, or Quit.
+timestamp, never from tick counters. The running timer is stopped and logged
+when the computer shuts down, reboots, logs out, or goes to sleep / suspend
+(including closing the lid), because the person is then not working on the
+task. Sleep is detected without special permissions by comparing wall-clock
+time with time.monotonic(), which pauses while the machine is asleep; the
+session is logged as ending just before the sleep began. state.json holds the
+running timer and is written on every click; it is cleared by Stop, switching
+tasks, Quit, a termination signal, or sleep.
 """
 import csv
 import fcntl
@@ -997,10 +1002,15 @@ class TimerEngine:
         self.active_task, self.start_dt, self.active_rate, self.active_qb = None, None, None, {}
         return row
 
-    def stop(self):
+    def stop(self, end_time=None):
+        """Stop and log the running task at end_time (default: now), never
+        earlier than its start."""
         row = None
         if self.active_task:
-            row = self.stop_current(self.clock())
+            at = end_time or self.clock()
+            if at < self.start_dt:
+                at = self.start_dt
+            row = self.stop_current(at)
             self.save_state()
         return row
 
@@ -1018,7 +1028,7 @@ class TimerEngine:
         return "started"
 
     def quit(self):
-        """Quit from the menu: stop and log the running task."""
+        """Quit from the menu, or shutdown/reboot/logout: stop and log the running task."""
         return self.stop()
 
     def rename_active(self, old, new):
@@ -1050,6 +1060,39 @@ class TimerEngine:
 
     def export_quickbooks(self, key, directory=None, when=None):
         return export_quickbooks(self.quickbooks_sessions(key), qb_name(self.base_dir), directory, when)
+
+
+# ---------------------------------------------------------------- sleep detection
+SLEEP_GAP_SECONDS = 30
+
+
+class SleepDetector:
+    """Detect suspend/sleep/lid-close without any special permissions.
+
+    On Linux time.monotonic() (CLOCK_MONOTONIC) pauses while the machine is
+    asleep, while wall-clock time keeps advancing. If wall time advanced much
+    more than monotonic time between two checks, the machine was asleep.
+    """
+
+    def __init__(self, wall=None, mono=None, threshold=SLEEP_GAP_SECONDS):
+        import time
+        self.wall = wall or now
+        self.mono = mono or time.monotonic
+        self.threshold = threshold
+        self.reset()
+
+    def reset(self):
+        self.last_wall = self.wall()
+        self.last_mono = self.mono()
+
+    def check(self):
+        """Call regularly. Returns the wall time of the last check before a
+        detected sleep (when the sleep began), else None."""
+        w, m = self.wall(), self.mono()
+        gap = (w - self.last_wall).total_seconds() - (m - self.last_mono)
+        before = self.last_wall
+        self.last_wall, self.last_mono = w, m
+        return before if gap >= self.threshold else None
 
 
 class SingleInstanceLock:

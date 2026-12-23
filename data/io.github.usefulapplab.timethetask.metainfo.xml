@@ -16,7 +16,8 @@
       Time the Task sits in the top bar. Click the icon, pick a task, and it
       starts timing. Click another task to switch: the previous one is stopped
       and logged automatically, with no pop-ups. Timing uses the clock, so
-      closing the lid or letting the computer sleep never loses time.
+      the timer stays accurate. Closing the lid, sleeping, shutting down or
+      logging out stops and logs the running task.
     </p>
     <ul>
       <li>Add, rename, remove and reorder your tasks in the Manage Tasks tab</li>

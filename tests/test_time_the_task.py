@@ -142,7 +142,7 @@ class TestEngine(Base):
 
     def test_state_survives_kill_and_resumes(self):
         self.e.select("Alpha")
-        # simulate kill / logout: nothing cleaned up, time passes (e.g. lid closed)
+        # simulate a crash / kill -9: nothing cleaned up, time passes (e.g. lid closed)
         self.clock.advance(hours=3)
         e2 = TimerEngine(self.tmp, clock=self.clock)
         self.assertTrue(e2.resumed)

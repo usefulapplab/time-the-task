@@ -1008,9 +1008,12 @@ class TimeTheTask:
         self.rebuild_menu()
         self.update_indicator()
         GLib.timeout_add_seconds(core.TICK_SECONDS, self.on_tick)
-        # Keep state on SIGTERM/SIGINT (logout, kill): do not log, just exit.
-        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, self.on_signal)
-        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGINT, self.on_signal)
+        # Shutdown, reboot, logout (and Ctrl+C / closing a terminal) send
+        # SIGTERM/SIGHUP/SIGINT: stop and log the running task before exiting.
+        self.sleep_detector = core.SleepDetector()
+        self._watch_prepare_for_sleep()
+        for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+            GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, sig, self.on_signal)
 
     # ---------- window ----------
     def open_window(self, tab):
@@ -1045,14 +1048,65 @@ class TimeTheTask:
             item.set_active(self.autostart_enabled())
             item.handler_unblock_by_func(self.on_autostart)
 
+    # ---------- sleep / suspend / lid close ----------
+    def _watch_prepare_for_sleep(self):
+        """Best effort: listen for logind PrepareForSleep on the system bus.
+        A strictly confined snap may not be allowed to; the monotonic-vs-wall
+        fallback in check_sleep() covers that case, so failures are ignored."""
+        self._sleep_bus = None
+        try:
+            from gi.repository import Gio
+            bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+            bus.signal_subscribe("org.freedesktop.login1", "org.freedesktop.login1.Manager",
+                                 "PrepareForSleep", "/org/freedesktop/login1", None,
+                                 Gio.DBusSignalFlags.NONE, self._on_prepare_for_sleep)
+            self._sleep_bus = bus
+        except Exception as e:
+            print(f"[{now().isoformat(timespec='seconds')}] sleep signal not available ({e}); "
+                  "using clock-based sleep detection", flush=True)
+
+    def _on_prepare_for_sleep(self, _conn, _sender, _path, _iface, _signal, params, *_data):
+        try:
+            going_to_sleep = bool(params.unpack()[0])
+        except Exception:
+            return
+        self.on_prepare_for_sleep(going_to_sleep)
+
+    def on_prepare_for_sleep(self, going_to_sleep):
+        if going_to_sleep and self.engine.active_task:
+            row = self.engine.stop()
+            print(f"[{now().isoformat(timespec='seconds')}] computer going to sleep; stopped and logged {row}",
+                  flush=True)
+            self.refresh()
+        self.sleep_detector.reset()
+
+    def check_sleep(self):
+        """Fallback sleep detection. If the computer slept while a task was
+        running, stop and log it as ending just before the sleep began."""
+        before = self.sleep_detector.check()
+        if before is None:
+            return None
+        e = self.engine
+        if not e.active_task or before < e.start_dt:
+            return None  # nothing running, or the sleep began before this session started
+        end = before
+        if end >= e.clock():
+            return None
+        row = e.stop(end_time=end)
+        print(f"[{now().isoformat(timespec='seconds')}] computer was asleep; stopped and logged {row}", flush=True)
+        self.refresh()
+        return row
+
     # ---------- timer actions ----------
     def on_stop(self, _w=None):
+        self.check_sleep()
         row = self.engine.stop()
         if row:
             print(f"[{now().isoformat(timespec='seconds')}] logged {row}", flush=True)
         self.refresh()
 
     def on_task(self, _w, task):
+        self.check_sleep()
         if self.engine.select(task) == "noop":
             return  # misclick on the running task: keep running
         print(f"[{now().isoformat(timespec='seconds')}] started {task}", flush=True)
@@ -1063,7 +1117,16 @@ class TimeTheTask:
         Gtk.main_quit()
 
     def on_signal(self):
-        print(f"[{now().isoformat(timespec='seconds')}] signal received; exiting, state.json preserved", flush=True)
+        """Termination signal (shutdown, reboot, logout): stop and log the running task."""
+        stamp = now().isoformat(timespec="seconds")
+        try:
+            row = self.engine.quit()  # runs on the main loop: safe and synchronous
+            if row:
+                print(f"[{stamp}] termination signal received; stopped and logged {row}", flush=True)
+            else:
+                print(f"[{stamp}] termination signal received; no task was running", flush=True)
+        except Exception as e:  # never hang the shutdown
+            print(f"[{stamp}] termination signal received; could not log the running task: {e}", flush=True)
         Gtk.main_quit()
         return GLib.SOURCE_REMOVE
 
@@ -1148,9 +1211,11 @@ class TimeTheTask:
             self.window.refresh_summary()
 
     def on_menu_show(self, _m):
+        self.check_sleep()
         self.refresh()
 
     def on_tick(self):
+        self.check_sleep()
         self.update_indicator()
         if self.engine.tasks_changed():
             self.rebuild_menu()

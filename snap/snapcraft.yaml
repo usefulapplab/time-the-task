@@ -8,8 +8,9 @@ description: |
 
   Time the Task sits in the Ubuntu top bar. Click the icon, pick a task and it
   starts timing; click another task to switch, and the previous one is stopped
-  and logged automatically. Timing uses the clock, so closing the lid or sleep
-  never loses time.
+  and logged automatically. Timing uses the clock, so the timer stays accurate.
+  Closing the lid, sleeping, shutting down or logging out stops and logs the
+  running task.
 
   Features:
   - Add, rename, remove and reorder your tasks in the Manage Tasks tab
