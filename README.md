@@ -36,7 +36,7 @@ If any session in the selected range was logged with an optional hourly rate, th
 - `Summary`: Task, Total Hours, Total Minutes, Formatted Time, Sessions, Share % (for the selected range)
 - `Log`: Date, Task, Start, End, Duration Minutes, Formatted Duration
 
-**Export for QuickBooks (CSV)** is an optional second button next to it. It saves `time-the-task-quickbooks-YYYY-MM-DD-HHMMSS.csv` to your Downloads folder with one row per logged session in the selected range, with the columns Date (MM/DD/YYYY), Name, Customer, Service, Hours, Billable, Hourly Rate, Description. Every field is optional: anything left blank is written as a blank cell, and the file is still exported. Optionally, open **Optional QuickBooks details** at the bottom of Manage Tasks to enter your name and, per task, a Customer, a Service and Billable (Yes, No or blank). Each logged session keeps the details that were in effect when it started.
+**Export for QuickBooks (CSV)** is an optional second button next to it. It saves `time-the-task-quickbooks-YYYY-MM-DD-HHMMSS.csv` to your Downloads folder with one row per logged session in the selected range, with the columns Date (MM/DD/YYYY), Name, Customer, Service, Hours, Billable, Hourly Rate, Description. Every field is optional: anything left blank is written as a blank cell, and the file is still exported. Optionally, open **Optional QuickBooks details** at the bottom of Manage Tasks to enter your name and, per task, a Customer Name, a Service Type and Billable (yes/no). Each logged session keeps the details that were in effect when it started.
 
 ## Where your data lives
 

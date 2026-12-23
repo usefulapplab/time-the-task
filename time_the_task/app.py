@@ -709,7 +709,7 @@ class MainWindow(Gtk.Window):
         self.qb_expander = Gtk.Expander(label="Optional QuickBooks details")
         qb_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=8)
         name_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        name_row.pack_start(_cls(Gtk.Label(label="Your name (optional)", xalign=0), "muted"), False, False, 0)
+        name_row.pack_start(_cls(Gtk.Label(label="Your name", xalign=0), "muted"), False, False, 0)
         self.qb_name_entry = Gtk.Entry()
         self.qb_name_entry.set_placeholder_text("Optional \u2014 leave blank if you like")
         self.qb_name_entry.set_text(core.qb_name(self.engine.base_dir))
@@ -724,7 +724,7 @@ class MainWindow(Gtk.Window):
         qcol = Gtk.TreeViewColumn("Task", qt, text=0)
         qcol.set_expand(True)
         self.qtree.append_column(qcol)
-        for idx, title in ((1, "Customer (optional)"), (2, "Service (optional)")):
+        for idx, title in ((1, "Customer Name"), (2, "Service Type")):
             r = Gtk.CellRendererText()
             r.set_property("editable", True)
             r.set_property("ypad", 6)
@@ -742,7 +742,7 @@ class MainWindow(Gtk.Window):
         br.set_property("has-entry", False)
         br.set_property("ypad", 6)
         br.connect("edited", self.on_qb_billable_edited)
-        bc = Gtk.TreeViewColumn("Billable (optional)", br, text=3)
+        bc = Gtk.TreeViewColumn("Billable (yes/no)", br, text=3)
         bc.set_min_width(130)
         self.qtree.append_column(bc)
         qsw = Gtk.ScrolledWindow()
