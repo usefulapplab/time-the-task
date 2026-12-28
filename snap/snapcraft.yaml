@@ -80,6 +80,11 @@ parts:
       - -README.md
       - -LICENSE
       - -.gitignore
+      # Android app sources/build output and Play Store artwork are not part of the Linux snap.
+      - -android
+      - -android/**
+      - -play-store-assets
+      - -play-store-assets/**
     stage-packages:
       # The python3 metapackage does not ship the interpreter; these do.
       - python3.12-minimal

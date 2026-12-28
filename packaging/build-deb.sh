@@ -2,7 +2,7 @@
 # Build time-the-task_<version>_all.deb into packages/ using dpkg-deb.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-VERSION="${1:-1.0.3}"
+VERSION="${1:-1.0.4}"
 OUT="$ROOT/packages"
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
@@ -28,7 +28,7 @@ sys.exit(main())
 EOF
 chmod 755 "$PKG/usr/bin/time-the-task"
 
-for f in __init__.py __main__.py app.py core.py theme.py xlsx.py; do
+for f in __init__.py __main__.py app.py core.py logedit.py theme.py timeline.py xlsx.py; do
   install -m 644 "$ROOT/time_the_task/$f" "$PKG/usr/lib/time-the-task/time_the_task/$f"
 done
 install -m 644 "$ROOT"/icons/*.svg "$PKG/usr/share/time-the-task/icons/"

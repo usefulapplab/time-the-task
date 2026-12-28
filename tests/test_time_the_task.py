@@ -361,6 +361,12 @@ class TestPrivacy(unittest.TestCase):
         hits = []
         for dp, dn, fn in os.walk(ROOT):
             dn[:] = [d for d in dn if d not in ("__pycache__", ".git")]
+            # Android-only sources and build output never ship in the Linux snap/.deb.
+            # (They contain ordinary API names such as registerForActivityResult and
+            # encodeAll, which merely contain banned substrings.)
+            rel_dir = os.path.relpath(dp, ROOT)
+            if rel_dir == ".":
+                dn[:] = [d for d in dn if d not in ("android", "play-store-assets")]
             for f in fn:
                 p = os.path.join(dp, f)
                 if os.path.relpath(p, ROOT).startswith("tests") or f == "LICENSE":

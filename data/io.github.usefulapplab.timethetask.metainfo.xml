@@ -73,6 +73,9 @@
     <binary>time-the-task</binary>
   </provides>
   <releases>
+    <release version="1.0.4" date="2026-12-28">
+      <description><p>New Edit Past Entries: open a day as a column of colored time blocks, then drag the top or bottom edge of a block to change its time. Neighboring blocks adjust automatically. You can also add a block in a gap, split a block in two, change which task a block belongs to, type exact times, or delete a block.</p></description>
+    </release>
     <release version="1.0.3" date="2026-12-23">
       <description><p>Optional hourly rate: give a task a $/hour rate in Manage Tasks to log the dollar amount. Leave it blank if you do not charge by the hour.</p></description>
     </release>
