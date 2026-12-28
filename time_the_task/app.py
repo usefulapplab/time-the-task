@@ -1139,6 +1139,12 @@ class TimeTheTask:
         Gtk.main_quit()
         return GLib.SOURCE_REMOVE
 
+    def open_timeline(self, _w=None):
+        if getattr(self, "timeline", None) is None:
+            from .timeline import TimelineWindow
+            self.timeline = TimelineWindow(self)
+        self.timeline.present_day()
+
     def on_export_menu(self, _w=None):
         self.open_window(0)
         self.window.on_export()
@@ -1191,6 +1197,9 @@ class TimeTheTask:
         self.menu.append(m)
         m = Gtk.MenuItem(label="Manage Tasks\u2026")
         m.connect("activate", lambda _w: self.open_window(1))
+        self.menu.append(m)
+        m = Gtk.MenuItem(label="Edit Past Entries\u2026")
+        m.connect("activate", self.open_timeline)
         self.menu.append(m)
         m = Gtk.MenuItem(label="Export Spreadsheet\u2026")
         m.connect("activate", self.on_export_menu)
