@@ -25,6 +25,17 @@ Open **Manage Tasks…** from the menu:
 
 Changes are saved to `tasks.txt` immediately and the top-bar menu updates. You can also edit `tasks.txt` by hand (one task per line); the menu reloads it automatically.
 
+## Edit Past Entries
+
+New in 1.0.4. Open **Edit Past Entries…** from the top-bar menu, right under **Manage Tasks…**, to see a day as a column of colored time blocks. Use the arrows to move between days.
+
+- **Resize**: drag the top or bottom edge of a block to change its time, in 5-minute steps. Dragging into a neighboring block moves that block's edge along with it. Dragging inward leaves a gap.
+- **Add**: click an empty spot to add a new block.
+- **Change, split or delete**: click a block to change its task, split it in two, or delete it.
+- **Type exact times (optional)**: click a block and open **Type exact times (optional)**. All fields are optional.
+
+Changes save automatically to `time_log.csv`. Before each save, the previous log is copied to `time_log.csv.bak`.
+
 ## Time Summary and export
 
 **Time Summary…** shows time per task as horizontal bars and a table (Task, Total Time, Sessions, Share) for **Today**, **This Week** (Monday to Sunday), **This Month** or **All Time**. The task that is running right now is included.
@@ -43,7 +54,7 @@ If any session in the selected range was logged with an optional hourly rate, th
 - Snap install: `~/snap/time-the-task/current/`
 - Other installs (.deb or source): `~/.local/share/time-the-task/` (or `$XDG_DATA_HOME/time-the-task/`)
 
-Files: `tasks.txt`, `time_log.csv`, `state.json`, `rates.json` (only if you set an optional hourly rate), and `time-the-task.lock` (keeps a single copy running). A fresh install starts with an empty task list.
+Files: `tasks.txt`, `time_log.csv`, `time_log.csv.bak` (after editing past entries), `state.json`, `rates.json` (only if you set an optional hourly rate), and `time-the-task.lock` (keeps a single copy running). A fresh install starts with an empty task list.
 
 ## Data Folder (cloud backup)
 
@@ -63,6 +74,12 @@ From the Ubuntu App Center, search for **Time the Task** and click **Install**, 
 sudo snap install time-the-task
 ```
 
+Already installed from the Ubuntu App Center? The snap updates automatically. To update to the latest version now (1.0.4 or newer), run:
+
+```bash
+sudo snap refresh time-the-task
+```
+
 From source (needs `python3-gi gir1.2-gtk-3.0 gir1.2-ayatanaappindicator3-0.1 python3-gi-cairo`):
 
 ```bash
@@ -72,7 +89,7 @@ From source (needs `python3-gi gir1.2-gtk-3.0 gir1.2-ayatanaappindicator3-0.1 py
 ## Build
 
 ```bash
-packaging/build-deb.sh          # writes packages/time-the-task_1.0.3_all.deb
+packaging/build-deb.sh          # writes packages/time-the-task_1.0.4_all.deb
 snapcraft                      # builds the .snap (needs snapcraft + LXD or a multipass/remote builder)
 python3 -m unittest discover -s tests -v
 ```
